@@ -1,0 +1,19 @@
+"""Run with: .venv/bin/python tests/test_map_page.py"""
+import re
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+import map_page
+
+registry = [{"id": "gm0772", "name": "Eindhoven", "streets": 2965, "bounds": [[51.4, 5.4], [51.5, 5.5]]},
+            {"id": "gm0861", "name": "Veldhoven", "streets": 784, "bounds": [[51.3, 5.3], [51.4, 5.4]], "rv": "x/REVIEW.md"}]
+render = {"palette": ["#111111"], "basis": {}, "tiers": {}, "gray": {}, "unresolved": "u", "sheetBase": "s", "reviewUrl": "r"}
+panel = map_page.gemeente_panel(registry, "map_x", render, ["gm0772"])
+pages = {"panel": panel, "legend": map_page.legend(), "footer": map_page.footer("Built today.")}
+for name, html in pages.items():
+    assert not re.findall(r"__[A-Z_]+__", html), (name, re.findall(r"__[A-Z_]+__", html))      # every placeholder filled
+assert "<style>" in panel and "window[\"map_x\"]" in panel and "function buildBuurten" in panel
+assert panel.count('class="gm-check"') >= 2 and 'data-g="gm0772" checked' in panel and 'data-g="gm0861" checked' not in panel
+assert "Local landmarks" in pages["legend"] and map_page.TAGLINE in pages["legend"]
+assert "Built today." in pages["footer"]
+print("ok")

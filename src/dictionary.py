@@ -213,8 +213,8 @@ def _tier_rows():
 
 
 def _subcategory_groups():
-    import build_map
-    return build_map.SUBGROUPS
+    import map_style
+    return map_style.SUBGROUPS
 
 
 def _rules():
@@ -245,7 +245,7 @@ def render() -> str:
     a("### category\n")
     a(_table([(f"`{k}`", v) for k, v in CATEGORIES.items()], ["Value", "Meaning"]) + "\n")
     a("### subcategory\n")
-    a("The finer kind. The groups are the ones the map's legend shows (`SUBGROUPS` in `src/build_map.py`); a subcategory that is in no group falls under *Other / unspecified* on the map.\n")
+    a("The finer kind. The groups are the ones the map's legend shows (`SUBGROUPS` in `src/map_style.py`); a subcategory that is in no group falls under *Other / unspecified* on the map.\n")
     groups = _subcategory_groups()
     rows, seen = [], set()
     for cat, gs in groups.items():
@@ -305,13 +305,13 @@ def verify_code() -> list[str]:
     """The dictionary against the code: CSV columns, override fields, the sources the map labels, every layer and every knowledge file."""
     import export_csv
     import overrides
-    import build_map
+    import map_style
     problems = []
     if list(export_csv.COLS) != CSV_STREETS:
         problems.append(f"export_csv.COLS differs from the documented CSV columns: {export_csv.COLS} vs {CSV_STREETS}")
     problems += [f"override field not documented: {f}" for f in overrides.FIELDS if f not in LAYER_FIELDS]
-    problems += [f"build_map.SOURCE_LABELS has a source not documented: {s}" for s in build_map.SOURCE_LABELS if s not in SOURCES]
-    problems += [f"build_map.SUBGROUPS has a subcategory not documented: {m}" for gs in build_map.SUBGROUPS.values() for _, _, ms in gs for m in ms if m and m not in SUBCATEGORIES]
+    problems += [f"map_style.SOURCE_LABELS has a source not documented: {s}" for s in map_style.SOURCE_LABELS if s not in SOURCES]
+    problems += [f"map_style.SUBGROUPS has a subcategory not documented: {m}" for gs in map_style.SUBGROUPS.values() for _, _, ms in gs for m in ms if m and m not in SUBCATEGORIES]
     order, rules = _rules()
     problems += [f"rule without a layer slot: {r}" for r in rules if r not in order]
     import tiers

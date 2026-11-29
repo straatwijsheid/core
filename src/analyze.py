@@ -19,7 +19,7 @@ import zlib
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from build_map import subgroup_color
+from map_style import subgroup_color
 
 PERMUTATIONS = 10_000
 SEED = 20260920

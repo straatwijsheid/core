@@ -17,6 +17,8 @@ pipeline.py rebuild  ->  package_map.py  ->  release asset  ->  "publish map" wo
 ```bash
 .venv/bin/python src/pipeline.py rebuild                # the map and its data in build/output/
 .venv/bin/python src/package_map.py                     # build/dist/straatwijsheid-map.zip (and the unzipped site, build/dist/site/)
+gh release download PREVIOUS_TAG --pattern KPIS.json.gz --output build/previous-KPIS.json.gz --clobber
+.venv/bin/python src/kpis.py --compare build/previous-KPIS.json.gz --examples 5   # read this before releasing
 gh release create v0.1 build/dist/straatwijsheid-map.zip --title "v0.1" --notes "..."     # or: gh release upload TAG build/dist/straatwijsheid-map.zip --clobber
 gh workflow run "publish map" -f tag=v0.1               # empty tag: the latest release
 .venv/bin/python src/review_sheet.py --export build/dist/review-inputs.json.gz   # what the review sheets are made from
@@ -26,6 +28,22 @@ gh release upload v0.1 build/dist/review-inputs.json.gz  # then run "regenerate 
 The workflow downloads `straatwijsheid-map.zip` from the release, checks it contains `index.html` and `data/`, and deploys it. The page reports where it came from in its footer (code commit, knowledge commit, OpenStreetMap snapshot dates).
 
 To look at the packaged site before publishing: `python3 -m http.server --directory build/dist 8772` and open `http://localhost:8772/site/`.
+
+Attach the measurements to the release too (`gh release upload TAG build/output/KPIS.json.gz`): the next release compares against them. The first release with them has nothing earlier to compare with.
+
+## Release measurements
+
+`src/kpis.py` prints a small fixed set of numbers about a build and, with `--compare`, what changed street by street since another release. It needs the build and no network. History lives in release assets, not in git.
+
+| Measurement | What it tells you |
+|---|---|
+| Tier 1-5 shares, overall and per way class | how much evidence answers have. **Not** whether they are right |
+| Identified streets with a named namesake | coverage |
+| OpenStreetMap agreement (category, namesake) | correctness against tags others maintain, counting only answers that did **not** come from those tags |
+| Name resolver on tagged streets, with and without Wikidata | how well a street's kind can be predicted when its own answer and tag are hidden |
+| Changes since the previous release | streets added and removed, tiers up and down, categories and namesakes changed, grouped by the new answer's source |
+
+Read the limits with the numbers: tagged streets are mostly well-known names, so the agreement figures say little about obscure streets, where most doubtful answers are. A rule change that moves tiers or namesakes should be checked on examples (`--examples`), not judged by the shares alone. A fixed, hand-checked sample of streets would measure correctness directly; there is none yet.
 
 ## What is in the package
 

@@ -22,19 +22,22 @@ python src/names/run.py --propose               # dry run on streets with no nam
 
 ## What the backtest says (current data)
 
-*Leave-one-out*, 3,000 streets with a named namesake, own classification hidden:
+*Corrected 2026-11-29.* Until then, hiding a street left its own OpenStreetMap tag in the evidence, which flattered the leave-one-out
+figures, most on externally verified streets. The resolver's proposals never hid a street this way and did not change.
 
-| | kind right | when it accepts (79%) |
+*Leave-one-out*, 4,000 streets with a named namesake, own classification and OSM tag hidden:
+
+| | kind right | when it accepts |
 |---|---|---|
-| name only | 80% | 88% |
-| name + buurt/wijk | 81% | **91%** (category 99%) |
+| name only | 78% | 88% (accepts 81%) |
+| name + buurt/wijk | 78% | **91%** (category 98%; accepts 75%) |
 
-* The buurt's main value is **calibration, not top-1**: for ambiguous names it lifts the precision of accepted answers from 77% to 87%
-  (at the cost of accepting fewer), and barely changes the top choice. For names with one dominant meaning it changes nothing.
-* Streets verified externally (tier 1): 97% with Wikidata evidence, **48%** without it. That is the honest estimate of how much
-  rests on Wikidata being present for a name.
+* The buurt's main value is **calibration, not top-1**: it raises the precision of accepted answers at the cost of accepting fewer, and
+  barely changes the top choice.
+* Streets verified externally (tier 1): kind right 83% (category 96%) with Wikidata evidence, **48%** (category 68%) without it. That is
+  the honest estimate of how much rests on Wikidata being present for a name.
 * *New-gemeente simulation* (a whole gemeente hidden, its tier-1 streets as seeds, then its own confident predictions as context):
-  72% kind / 84% category overall, **85% kind when it accepts** (74% of streets); the second pass with neighbour context adds
+  72% kind / 84% category overall, **84% kind when it accepts** (75% of streets); the second pass with neighbour context adds
   nothing, because neighbours that are themselves predictions carry no new information. Context only helps with *independent*
   neighbours (verified streets), so a new gemeente needs a seed of externally verified streets.
 
@@ -56,9 +59,9 @@ Roosevelt. `adjacency.py` builds which streets touch (geometries within 8 m, sam
 `themes()` finds Kooloos-style themes (connected same-kind clusters of >=4). The resolver can take the adjacent streets as an extra,
 dominant context (weights 0.6 adjacent / 0.3 buurt / 0.1 wijk).
 
-Leave-one-out backtest, 4,000 streets: as a context on its own the adjacent streets beat the buurt (kind 77.4% vs 74.7%, answers 47% vs 33% of
-streets); combined with the name, kind 81.5% vs 81.2% and 81.0% vs 78.4% accepted at the same precision (~91%). The gain is modest because
-the name's own prior carries most streets; it should matter most for ambiguous names and for new gemeenten.
+Leave-one-out backtest, 4,000 streets (figures of 2026-11-29): as a context on its own the adjacent streets beat the buurt (kind 76% vs 73%,
+answers 45% vs 32% of streets); combined with the name, kind 78% either way and 78% vs 75% accepted at similar precision (~90%). The gain
+is modest because the name's own prior carries most streets; it should matter most for ambiguous names and for new gemeenten.
 
 
 ## Declined proposals

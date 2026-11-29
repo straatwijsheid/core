@@ -93,7 +93,7 @@ What an answer becomes (rules in `src/ingest_answers.py`):
 
 ### Regenerate the sheets after a release
 
-Sheets are made from `streets_final`, which needs the full build. So publishing exports what a sheet needs (`review_sheet.py --export`, see [docs/publishing.md](docs/publishing.md)) as the release asset `review-inputs.json.gz`, and the knowledge repository's workflow `regenerate sheets` (run it from the Actions tab, optionally with the release tag) re-renders every sheet from it and opens a pull request with the changes (branch `regenerate-sheets/...`; answers are kept). It needs the setting *Allow GitHub Actions to create and approve pull requests*.
+Sheets are made from `streets_final`, which needs the full build. So publishing exports what a sheet needs (`review_sheet.py --export`, see [docs/publishing.md](docs/publishing.md)) as the release asset `review-inputs.json.gz`, and the knowledge repository's workflow `regenerate sheets` (run it from the Actions tab, optionally with the release tag) re-renders every sheet from it and opens a pull request with the changes (branch `regenerate-sheets/...`; answers are kept). The pull request is opened by the GitHub App *Straatwijsheid Sheet Regeneration*, so that the required check runs; its set-up is described in the knowledge repository's README.
 
 ## Add an exclusion
 

@@ -69,7 +69,7 @@ class Candidate:
             m += sum(WIKIDATA_MASS[k] for k, _, _ in self.wikidata)
         if use_osm:
             for g, s, _ in self.osm:
-                if gemeente is not None and g == gemeente and (g, s) != own:
+                if (exclude is not None and (g, s) == exclude and (g, s) != own) or (gemeente is not None and g == gemeente and (g, s) != own):
                     continue
                 m += OSM_OWN_MASS if (g, s) == own else OSM_OTHER_MASS
         return m
@@ -83,7 +83,8 @@ class Candidate:
             if label:
                 c[label] += RULE_MASS
         for g, s, label in self.osm:
-            if label and not (gemeente is not None and g == gemeente and (g, s) != own):
+            hidden = (g, s) != own and ((exclude is not None and (g, s) == exclude) or (gemeente is not None and g == gemeente))
+            if label and not hidden:
                 c[label] += OSM_OWN_MASS if (g, s) == own else OSM_OTHER_MASS
         return c
 

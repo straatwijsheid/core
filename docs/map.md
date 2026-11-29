@@ -5,7 +5,7 @@ Serve it with `python3 -m http.server --directory build/output 8765` and open `h
 
 ## Look
 
-The map uses the Straatwijsheid design tokens and the Overpass font, copied from the website repository into `src/map_design/` (refresh them with `python src/vendor_design.py <website checkout>`). Its stylesheet is `src/map_templates/map.css`. Panel, legend, tooltips and popups follow the visitor's light or dark setting; the basemap does not change. Street, buurt and category colours are set in `map_style.py`.
+The map uses the Straatwijsheid design tokens and the Overpass font, copied from the website repository into `src/map_design/` (refresh them with `python src/vendor_design.py <website checkout>`). Its stylesheet is `src/map_templates/map.css`. The controls, tooltips and popups follow the visitor's light or dark setting; the basemap does not change. Street, buurt and category colours are set in `map_style.py`.
 
 ## What you see
 
@@ -22,17 +22,30 @@ inherits a kind from its buurt's theme is grey, even though its category is know
 
 **Evidence tiers** (1 identified with external evidence ... 5 not identified) are shown in each street's tooltip and explained in the legend. They are defined in `src/tiers.py`.
 
-**Legend** (bottom left): the three categories, grey for "no specific reference confirmed", a note on what colour means, the tiers, and a link to help name the unidentified streets. *Show detail* expands the sub-groups with their colours.
+**Legend** (the *Legend* button): the three categories, grey for "no specific reference confirmed", a note on what colour means, the tiers, and a link to help name the unidentified streets. *Show detail* expands the sub-groups with their colours.
 
 **Footer**: where the build came from: the code commit, the knowledge commit and the OpenStreetMap etymology snapshot date (from `output/PROVENANCE.json`), and the data attribution (OpenStreetMap contributors, CBS/PDOK, Wikidata; see [NOTICE.md](../NOTICE.md)).
 
-## The panel (top right)
+## Controls
 
-- **Search.** Type at least two letters to find a gemeente, a buurt or a street; results are grouped, and each shows its gemeente (names repeat). Pick one (click, or arrows and Enter) to show only that gemeente and fly to the result. A street is highlighted and its popup opens;
+One layout at every screen size. On narrow screens the same controls move to where thumbs are: the card spans the top, Layers and Legend sit bottom right, and panels open as full-width sheets.
+
+- **The card** (top left): the name (a link to straatwijsheid.nl), search, and a tag for each gemeente shown. A tag's ✕ removes that gemeente without moving the view. The three most recently added have tags; the rest are counted in *+N more*, which opens the list. *All N gemeenten* opens it too.
+- **Search.** Type at least two letters to find a gemeente, a buurt or a street; results are grouped, and each shows its gemeente (names repeat). Picking one (click, or arrows and Enter) **adds** its gemeente to those shown and flies to the result. A street is highlighted and its popup opens;
   if its layer is switched off, it is switched on. Escape clears. The index loads the first time the box is used.
-- **Gemeente checkboxes** with street counts. Only the default gemeente is on at load (Eindhoven; setting `MAP_DEFAULT_GEMEENTE`). Ticking one loads its data and refits the view to the selection. *only* shows just that gemeente.
+- **Adding from the map.** With a mouse, clicking a buurt of a gemeente that is not shown adds it. On touch, where there is no hover to say what a tap will do, a tap first opens a card with the buurt's name, gemeente and naming theme and a button that shows that gemeente's streets.
+- **Gemeente list** (on request): checkboxes with street counts and a filter box. Ticking one loads its data and refits the view to the selection. *only* shows just that gemeente. Only the default gemeente is on at load (Eindhoven; setting `MAP_DEFAULT_GEMEENTE`).
 - **Layers.** *Streets* (roads and pedestrian streets), *Paths* (footway, cycleway, track), *Roads under construction*, and *Buurt themes* (all gemeenten) are independent switches. A street belongs to one of the first three by its OpenStreetMap type (`way_class`), so switching
-  Streets off leaves paths and roads under construction showing. All three are drawn the same way: coloured if identified, grey otherwise.
+  Streets off leaves paths and roads under construction showing. All three are drawn the same way: coloured if identified, grey otherwise. Adding a gemeente from the map needs *Buurt themes* on; search and the list work without it.
+- **Legend**: the categories, what colour means, the evidence tiers, the sub-groups, and the data credits. On wider screens a one-line colour key also stays at the bottom left.
+- One panel is open at a time; Escape, *Done* / *Close* or a click on the map closes it. The map's own credit line stays visible under the phone sheets (the tile provider requires it).
+
+## Address options
+
+| Parameter | Effect |
+|---|---|
+| `?g=gm0772,gm0861` | open on these gemeenten (ids are the CBS codes in lower case; unknown ones are ignored) |
+| `?embed=1` | for a page that shows the map in a frame: no provenance line (it is in the legend), an *Open full map* link that keeps the gemeenten shown, and the name opens straatwijsheid.nl in a new tab |
 
 ## Data files
 

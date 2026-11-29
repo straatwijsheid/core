@@ -51,11 +51,9 @@ def seo_head() -> str:
 
 
 def gemeente_panel(registry: list[dict], map_name: str, render: dict, initial: list[str]) -> str:
-    """Top-right control: multi-select checkboxes per gemeente (with an 'only' shortcut)
-    plus on/off toggles for the street and buurt layers. A gemeente's data lives in its own
-    script file (data/gm####.js, named by CBS code) that is fetched the first time it is switched on; it then
-    owns one street and one buurt FeatureGroup that toggling adds/removes. The view refits
-    to whatever is selected."""
+    """The map's controls: a compact card (search and a removable tag per shown gemeente), the full gemeente list and the layer
+    switches (each opened on request), and the card a tap shows on a buurt that is not loaded. A gemeente's data lives in its own
+    script file (data/gm####.js, named by CBS code) that is fetched the first time it is switched on."""
     rows = "".join(
         f'''<div class="gm-row"><label><input type="checkbox" class="gm-check" autocomplete="off" data-g="{g["id"]}"{" checked" if g["id"] in initial else ""}>
         {g["name"]} <span class="gm-count" data-g="{g["id"]}">{g["streets"]:,} streets</span></label>
@@ -63,10 +61,10 @@ def gemeente_panel(registry: list[dict], map_name: str, render: dict, initial: l
         for g in registry
     )
     js_registry = json.dumps([
-        {k: g[k] for k in ("id", "name", "bounds", "rv") if k in g} for g in registry
+        {k: g[k] for k in ("id", "name", "streets", "bounds", "rv") if k in g} for g in registry
     ])
     page = template("panel.html").replace("__SITE_URL__", SITE_URL).replace("__SCRIPT__", template("panel.js"))
-    return page.replace("__ROWS__", rows).replace("__MAP__", json.dumps(map_name)).replace("__REGISTRY__", js_registry)\
+    return page.replace("__ROWS__", rows).replace("__COUNT__", str(len(registry))).replace("__MAP__", json.dumps(map_name)).replace("__REGISTRY__", js_registry)\
         .replace("__RENDER__", json.dumps(render, separators=(",", ":"), ensure_ascii=False)).replace("__INITIAL__", json.dumps(initial))
 
 

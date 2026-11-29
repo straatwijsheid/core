@@ -2,7 +2,15 @@
     window.addEventListener('load', function () {
       var map = window[__MAP__], G = __REGISTRY__, R = __RENDER__, INITIAL = __INITIAL__;
       var on = {}, layers = {streets: true, buurten: true, paths: true, planned: true}, built = {}, loading = {};
+      // ?g=gm0772,gm0861 opens the map on those gemeenten; ?embed=1 is for a page that shows the map in a frame
+      var params = new URLSearchParams(location.search), EMBED = params.get("embed") === "1";
+      var asked = (params.get("g") || "").toLowerCase().split(",").filter(function (id) { return G.some(function (g) { return g.id === id; }); });
+      if (asked.length) INITIAL = asked;
       G.forEach(function (g) { on[g.id] = INITIAL.indexOf(g.id) >= 0; });
+      var narrow = window.matchMedia("(max-width: 699px)");
+      // what the last press was made with: touch has no hover, so a tap gets a card where a mouse click acts at once
+      var pointer = window.matchMedia("(pointer: coarse)").matches ? "touch" : "mouse";
+      map.getContainer().addEventListener("pointerdown", function (e) { pointer = e.pointerType || pointer; }, true);
 
       var esc = function (t) { return String(t).replace(/[&<>"']/g,
         function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
@@ -80,14 +88,15 @@
             // a gemeente that is not shown yet is offered in the tooltip; the text is worked out each time it opens
             var tip = function (text) {
               return function () {
-                return on[p.g] ? text : text + "<br><small>Click to also show the streets of " + esc(gname[p.g]) + "</small>";
+                return on[p.g] || pointer !== "mouse" ? text : text + "<br><small>Click to also show the streets of " + esc(gname[p.g]) + "</small>";
               };
             };
             // a click either loads the gemeente (and leaves nothing pinned on screen) or, once it is shown, opens the buurt's popup
             l.on("click", function (e) {
               if (on[p.g] === false) {
-                addGemeente(p.g);
+                if (pointer === "mouse") addGemeente(p.g); else showTap(p);
                 l.closeTooltip();
+                setTimeout(function () { if (!on[p.g]) l.closeTooltip(); }, 0);   // a tap also opens the tooltip, after the click
                 var el = l.getElement(); if (el && el.blur) el.blur();    // a clicked shape keeps focus, which would keep its tooltip open
               } else if (p.t !== undefined) {
                 L.popup().setLatLng(e.latlng).setContent("<b>" + esc(p.n) + "</b> (" + esc(p.w) + ")<br>" + esc(p.t) + "<br>confidence: " + p.f).openOn(map);
@@ -134,10 +143,13 @@
             d.features.forEach(function (f) { if (f.properties.a !== undefined) f.properties.g = g.id; });   // which gemeente's sheet the street's anchor belongs to
             built[g.id] = buildStreets(d);
             if (lab) lab.textContent = orig;
+            delete loading[g.id];
+            renderChips();
             resolve(built[g.id]);
           }, function (url) {
             delete loading[g.id];
             if (lab) lab.textContent = "failed to load";
+            renderChips(g.id);
             reject(new Error("could not load " + url));
           });
         });
@@ -155,7 +167,13 @@
       function fitSelection() {
         var bounds = null;
         G.forEach(function (g) { if (on[g.id]) { var b = L.latLngBounds(g.bounds); bounds = bounds ? bounds.extend(b) : b; } });
-        map.fitBounds(bounds || allBounds, {padding: [20, 20], animate: false});
+        // on a wide screen the card covers one corner only: fit to the whole map there; on a narrow one it spans the top, so stay below it
+        map.fitBounds(bounds || allBounds, {paddingTopLeft: narrow.matches ? clearOfCard() : [20, 20], paddingBottomRight: [20, 40], animate: false});
+      }
+      // room to leave at the top left so that what we move to is not under the card
+      function clearOfCard() {
+        var card = document.getElementById("gm-panel").getBoundingClientRect();
+        return narrow.matches ? [12, Math.min(card.bottom + 8, map.getSize().y / 3)] : [card.right + 8, 20];
       }
       function apply(refit) {
         if (buurtLayer) {
@@ -171,11 +189,82 @@
           if (!want && map.hasLayer(layer)) map.removeLayer(layer);
           syncParts(layer);
         });
+        renderChips();
         if (refit) fitSelection();
       }
       function sync() {
         document.querySelectorAll('.gm-check').forEach(function (c) { c.checked = on[c.dataset.g]; });
+        renderChips();
       }
+      // one tag per shown gemeente, the most recently added ones first in line; the rest are counted and live in the full list
+      var recent = [], CHIPS = 3;
+      function renderChips(failed) {
+        var box = document.getElementById("gm-chips");
+        recent = recent.filter(function (id) { return on[id]; });
+        G.forEach(function (g) { if (on[g.id] && recent.indexOf(g.id) < 0) recent.push(g.id); });
+        var shown = recent.slice(-CHIPS), more = recent.length - shown.length;
+        var html = shown.map(function (id) {
+          var g = byId(id), state = id === failed ? " (failed to load)" : (loading[id] && !built[id] ? " \u2026" : "");
+          return '<button type="button" class="sw-chip" data-g="' + id + '" aria-label="Remove ' + esc(g.name) + '" title="Remove ' + esc(g.name) + '">'
+            + esc(g.name) + state + ' <span aria-hidden="true">\u2715</span></button>';
+        }).join("");
+        if (more > 0) html += '<button type="button" class="sw-chip sw-chip-more" data-more="1">+' + more + " more</button>";
+        if (!recent.length) html = '<span class="sw-muted">No gemeente shown</span>';
+        if (box.innerHTML !== html) box.innerHTML = html;
+      }
+      function byId(id) { return G.filter(function (g) { return g.id === id; })[0]; }
+
+      // ---- panels: the gemeente list, layers and legend open on request, one at a time ----
+      var opener = null;
+      function closePanels(refocus) {
+        document.querySelectorAll(".sw-pop").forEach(function (el) { el.hidden = true; });
+        document.querySelectorAll("[data-panel]").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
+        document.body.classList.remove("sw-open");
+        if (refocus && opener && opener.isConnected) opener.focus();
+      }
+      function openPanel(id, from) {
+        var el = document.getElementById(id), wasOpen = !el.hidden;
+        closePanels(); closeTap();
+        if (wasOpen) return;
+        opener = from; el.hidden = false; document.body.classList.add("sw-open");
+        document.querySelectorAll('[data-panel="' + id + '"]').forEach(function (b) { b.setAttribute("aria-expanded", "true"); });
+        // focus the close button, not the filter: on a phone, focusing a text box would open the keyboard over the list
+        el.querySelector(".sw-close").focus();
+      }
+      document.querySelectorAll("[data-panel]").forEach(function (b) {
+        b.addEventListener("click", function () { openPanel(b.dataset.panel, b); });
+      });
+      document.querySelectorAll(".sw-close").forEach(function (b) { b.addEventListener("click", function () { closePanels(true); }); });
+      document.getElementById("gm-chips").addEventListener("click", function (e) {
+        var b = e.target.closest("button");
+        if (!b) return;
+        if (b.dataset.more) return openPanel("gm-list", document.getElementById("gm-all"));
+        on[b.dataset.g] = false; sync(); apply(false);                 // removing a tag leaves the view where it is
+      });
+      document.getElementById("gm-filter").addEventListener("input", function () {
+        var q = fold(this.value.trim());
+        document.querySelectorAll("#gm-list .gm-row").forEach(function (row) {
+          row.hidden = !!q && fold(byId(row.querySelector(".gm-check").dataset.g).name).indexOf(q) < 0;
+        });
+      });
+
+      // ---- the tap card: what a buurt of a gemeente that is not shown is, and the button that shows it ----
+      var tap = document.getElementById("sw-tap"), tapped = null;
+      function showTap(p) {
+        var g = byId(p.g);
+        closePanels(); tapped = p.g;
+        tap.querySelector(".sw-tap-name b").textContent = p.n;
+        tap.querySelector(".sw-tap-name span").textContent = g.name;
+        tap.querySelector(".sw-tap-text").textContent = p.t !== undefined ? p.t
+          : (p.o ? "No naming theme (no named streets here)." : "Naming theme not yet analysed.");
+        document.getElementById("sw-tap-add").textContent = "Show the " + g.streets.toLocaleString("en") + " streets of " + g.name;
+        tap.hidden = false; document.body.classList.add("sw-tapping");
+      }
+      function closeTap() { tap.hidden = true; tapped = null; document.body.classList.remove("sw-tapping"); }
+      document.getElementById("sw-tap-add").addEventListener("click", function () { var id = tapped; closeTap(); addGemeente(id); });
+      document.getElementById("sw-tap-close").addEventListener("click", closeTap);
+      map.on("preclick", function () { closePanels(); closeTap(); });   // before a shape's own click, which may show the card again
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closePanels(true); closeTap(); } });
       // a click on a buurt of a gemeente that is not shown adds it to the selection; the view stays where the user is looking
       function addGemeente(id) {
         if (on[id] === false) { on[id] = true; sync(); apply(false); }
@@ -250,11 +339,14 @@
       function go(x) {
         clearMark();
         var g = G.filter(function (y) { return y.id === x.g; })[0];
-        G.forEach(function (y) { on[y.id] = (y.id === g.id); }); sync();   // show only the gemeente of the result, like the 'only' link
+        closeTap(); closePanels();
+        on[g.id] = true; sync();                                 // the result's gemeente joins those shown ("only" in the list replaces)
         if (x.kind === "Buurt") setLayer("buurten", true);
         if (x.kind === "Street") setLayer(x.way === "p" ? "paths" : x.way === "c" ? "planned" : "streets", true);   // a found street is always shown
         results.innerHTML = ""; qbox.value = x.kind === "Gemeente" ? "" : qbox.value;
-        map.fitBounds(x.bounds, {padding: [60, 60], maxZoom: x.kind === "Street" ? 17 : 15});
+        if (narrow.matches) qbox.blur();                          // puts the phone keyboard away
+        var room = clearOfCard();
+        map.fitBounds(x.bounds, {paddingTopLeft: [room[0] + 30, room[1] + 30], paddingBottomRight: [40, 60], maxZoom: x.kind === "Street" ? 17 : 15});
         load(g).then(function () {
           apply(false);
           if (x.kind !== "Street") return;
@@ -282,6 +374,19 @@
         if (el) go(hits[+el.dataset.i]);
       });
       map.on("click", clearMark);
+      if (map.zoomControl) map.zoomControl.setPosition("bottomright");   // the card has the top left
+      L.Popup.prototype.options.autoPanPaddingTopLeft = L.point(clearOfCard());
+      var foot = document.querySelector(".sw-foot");
+      if (foot) document.getElementById("sw-credits").textContent = foot.textContent;
+      if (EMBED) {
+        document.body.classList.add("sw-embed");
+        document.getElementById("sw-home").target = "_blank";           // not inside the frame
+        map.attributionControl.addAttribution('<a id="sw-full" href="' + location.pathname + '" target="_blank" rel="noopener">Open full map</a>');
+        map.getContainer().addEventListener("click", function (e) {      // the full map opens with the same gemeenten
+          var a = e.target.closest && e.target.closest("#sw-full");
+          if (a) a.href = location.pathname + (recent.length ? "?g=" + recent.join(",") : "");
+        }, true);
+      }
       loadBuurten();
       if (!initialFit()) { map.on('resize', function once() { if (initialFit()) map.off('resize', once); }); }
     });

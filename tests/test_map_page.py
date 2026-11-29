@@ -18,6 +18,15 @@ for weight in ("regular", "semibold", "bold", "extrabold"):
     assert (map_page.DESIGN / "fonts" / f"overpass-{weight}.woff2").exists(), weight
 assert 'href="https://straatwijsheid.nl/"' in panel and "window[\"map_x\"]" in panel and "function buildBuurten" in panel
 assert panel.count('class="gm-check"') >= 2 and 'data-g="gm0772" checked' in panel and 'data-g="gm0861" checked' not in panel
+# the compact layout: the list, layers and legend are closed until asked for; every button that opens one has a target
+for ident in ("gm-list", "ly-box", "sw-tap"):
+    assert re.search(rf'<div id="{ident}"[^>]*\shidden>', panel), ident
+assert re.search(r'<div id="legend-box"[^>]*\shidden>', pages["legend"])
+for target in re.findall(r'data-panel="([a-z-]+)" aria-expanded', panel):
+    assert f'id="{target}"' in panel + pages["legend"], target
+assert "All 2 gemeenten" in panel and '"streets": 784' in panel          # the tap card names the number of streets
+assert 'params.get("embed")' in panel and 'params.get("g")' in panel
+assert 'id="sw-credits"' in pages["legend"] and 'id="sw-key"' in pages["legend"]
 assert "Local landmarks" in pages["legend"] and map_page.TAGLINE in pages["legend"]
 assert "Built today." in pages["footer"]
 print("ok")

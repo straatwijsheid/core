@@ -19,6 +19,7 @@ pipeline.py rebuild  ->  package_map.py  ->  release asset  ->  "publish map" wo
 .venv/bin/python src/package_map.py                     # build/dist/straatwijsheid-map.zip (and the unzipped site, build/dist/site/)
 gh release download PREVIOUS_TAG --pattern KPIS.json.gz --output build/previous-KPIS.json.gz --clobber
 .venv/bin/python src/kpis.py --compare build/previous-KPIS.json.gz --examples 5   # read this before releasing
+.venv/bin/python src/audit.py score --list               # accuracy on the hand-checked sample, and judged answers that changed
 gh release create v0.1 build/dist/straatwijsheid-map.zip --title "v0.1" --notes "..."     # or: gh release upload TAG build/dist/straatwijsheid-map.zip --clobber
 gh workflow run "publish map" -f tag=v0.1               # empty tag: the latest release
 .venv/bin/python src/review_sheet.py --export build/dist/review-inputs.json.gz   # what the review sheets are made from
@@ -43,7 +44,11 @@ Attach the measurements to the release too (`gh release upload TAG build/output/
 | Name resolver on tagged streets, with and without Wikidata | how well a street's kind can be predicted when its own answer and tag are hidden |
 | Changes since the previous release | streets added and removed, tiers up and down, categories and namesakes changed, grouped by the new answer's source |
 
-Read the limits with the numbers: tagged streets are mostly well-known names, so the agreement figures say little about obscure streets, where most doubtful answers are. A rule change that moves tiers or namesakes should be checked on examples (`--examples`), not judged by the shares alone. A fixed, hand-checked sample of streets would measure correctness directly; there is none yet.
+Read the limits with the numbers: tagged streets are mostly well-known names, so the agreement figures say little about obscure streets, where most doubtful answers are. A rule change that moves tiers or namesakes should be checked on examples (`--examples`), not judged by the shares alone. Correctness is measured on a fixed, hand-checked sample instead:
+
+## Accuracy sample
+
+`src/audit.py` keeps 200 streets, drawn once from those the map claims something about (tiers 1-4), with the groups most likely to be wrong sampled more heavily, plus an optional Eindhoven set reported separately. The sample and the sheets live in the knowledge repository under `audit/` (see its README). `audit.py score` gives the accuracy per group, an overall figure weighted back to the true share of each group, and lists judged answers that have changed since the sample was drawn: after a rule change, look first at the ones that were right. The sheets hide the evidence tier and source. The sample is never redrawn to suit a change; streets in it must not be corrected *because* they are in it without saying so, or the figure stops describing the rest of the map.
 
 ## What is in the package
 

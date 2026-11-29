@@ -102,7 +102,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): setup, tests, and how to add a gemeente,
 ## Repository layout
 
 ```
-src/                 pipeline.py (orchestrator), acquire.py, enrich_wikidata.py, reconcile.py, themes.py, analyze.py, build_map.py (with map_data.py, map_page.py, map_style.py and map_templates/), export_csv.py, tiers.py, kpis.py (release measurements),
+src/                 pipeline.py (orchestrator), acquire.py, enrich_wikidata.py, reconcile.py, themes.py, analyze.py, build_map.py (with map_data.py, map_page.py, map_style.py and map_templates/), export_csv.py, tiers.py, kpis.py (release measurements), audit.py (hand-checked accuracy sample),
                      osm_etymology.py / osm_places.py (OpenStreetMap evidence), names/ (candidate table + resolver)
 src/rules/           tested classification rules (see src/rules/README.md); run.py is the CLI
 knowledge/      curated knowledge (the knowledge repository checks out here): global/ (species, vocabularies, famous people, place corrections, the gemeente registry `gemeenten_index.json`)

@@ -64,8 +64,13 @@ def key(row) -> str:
     return f"{row['gemeente_code']}|{row['street']}"
 
 
+def text(value) -> str | None:
+    """A text field of the build, or None: a missing value can arrive as NaN (a float)."""
+    return value if isinstance(value, str) and value else None
+
+
 def claim_of(row) -> dict:
-    return {"category": row.get("category"), "subcategory": row.get("subcategory"), "label": row.get("entity_label") or None}
+    return {"category": row.get("category"), "subcategory": text(row.get("subcategory")), "label": text(row.get("entity_label"))}
 
 
 def pick(rows: list, n: int, rng: random.Random) -> list:
@@ -84,14 +89,14 @@ def draw_sample(rows: list, seed: int = SEED) -> dict:
 
     def item(ident, group, r):
         return {"id": ident, "stratum": group, "key": key(r), "gemeente": r["gemeente"], "gemeente_code": r["gemeente_code"],
-                "street": r["street"], "buurt": r.get("buurt"), "claim": claim_of(r), "description": r.get("entity_description") or None}
+                "street": r["street"], "buurt": text(r.get("buurt")), "claim": claim_of(r), "description": text(r.get("entity_description"))}
 
     # ids are given in reading order, so that they say nothing about the group
     chosen.sort(key=lambda x: (x[1]["gemeente"], x[1]["street"]))
     main = [item(f"{i:03d}", group, r) for i, (group, r) in enumerate(chosen, 1)]
     taken = {it["key"] for it in main}
     local = [r for r in rows if r["gemeente_code"] == EINDHOVEN and stratum(r) and key(r) not in taken]
-    extra = sorted(pick(local, EXTRA_EINDHOVEN, rng), key=lambda r: (r.get("buurt") or "", r["street"]))
+    extra = sorted(pick(local, EXTRA_EINDHOVEN, rng), key=lambda r: (text(r.get("buurt")) or "", r["street"]))
     return {"seed": seed, "population": {name: len(groups[name]) for name, _, _ in STRATA},
             "main": main, "eindhoven": [item(f"E{i:02d}", stratum(r), r) for i, r in enumerate(extra, 1)]}
 
@@ -299,7 +304,7 @@ def cmd_draw() -> None:
         sample["main"], lambda it: it["gemeente"]))
     (AUDIT / "SHEET-eindhoven.md").write_text(sheet(
         "Accuracy check: Eindhoven extra", f"{len(sample['eindhoven'])} Eindhoven streets, by buurt. Optional, and reported separately from the main sample.",
-        sample["eindhoven"], lambda it: "Eindhoven: " + (it.get("buurt") or "-")))
+        sample["eindhoven"], lambda it: "Eindhoven: " + (it.get("buurt") or "no buurt")))
     print(f"drew {len(sample['main'])} + {len(sample['eindhoven'])} streets into {AUDIT}")
 
 

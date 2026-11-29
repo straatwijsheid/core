@@ -18,6 +18,8 @@ def population():
         for n in range(120):
             i += 1
             rows.append(row(i, tier, source, notes, label=label, code=audit.EINDHOVEN if n % 3 == 0 else "GM0001"))
+    for r in rows[::7]:                                                  # as in the real data: a missing text field is NaN
+        r["buurt"] = r["entity_description"] = float("nan")
     rows += [row(9000, 5), row(9001, 3, category="unresolved")]          # claim nothing: never sampled
     return rows
 
@@ -34,6 +36,7 @@ def test_draw_is_fixed_sized_and_disjoint():
     assert not {i["key"] for i in a["main"]} & {i["key"] for i in a["eindhoven"]}
     assert all(i["gemeente_code"] == audit.EINDHOVEN for i in a["eindhoven"])
     assert a["population"] == {name: 120 for name, _, _ in audit.STRATA}
+    assert "nan" not in audit.sheet("T", "i", a["eindhoven"], lambda it: it.get("buurt") or "no buurt")
 
 
 def test_sheet_is_blind_and_round_trips():

@@ -111,7 +111,7 @@
           }
         });
       }
-      function countLabel(name) { return document.querySelector('.gm-count[data-g="' + name.replace(/"/g, '\"') + '"]'); }
+      function countLabel(id) { return document.querySelector('.gm-count[data-g="' + id + '"]'); }   // ids are CBS codes (gm0772)
       // Data files are shipped twice: plain .js (works when the page is opened from disk) and a
       // pre-gzipped .js.gz (about 5x smaller; used over http(s) where fetch + DecompressionStream
       // are available). Any failure on the gzip path falls back to the plain script.

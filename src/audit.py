@@ -244,12 +244,12 @@ def pct(a, b) -> str:
 def score_report(sample: dict, verdicts: dict, current: dict, listing: bool = False) -> str:
     per = accuracy(sample["main"], verdicts)
     L = ["Accuracy of the answers as they were when the sample was drawn (judged = Y, P or N)", "",
-         f"  {'group':58}{'judged':>7}{'unsure':>7}{'right':>7}{'95% range':>12}{'kind right':>12}"]
+         f"  {'group':64}{'judged':>7}{'unsure':>7}{'right':>7}{'95% range':>12}{'kind right':>12}"]
     for name, text, _ in STRATA:
         c = per[name]
         low, high = wilson(c["right"], c["judged"])
         span = f"{low:.0%}-{high:.0%}" if c["judged"] else "-"
-        L.append(f"  {text:58}{c['judged']:>7}{c['unsure']:>7}{pct(c['right'], c['judged']):>7}{span:>12}{pct(c['kind_right'], c['judged']):>12}")
+        L.append(f"  {text:64}{c['judged']:>7}{c['unsure']:>7}{pct(c['right'], c['judged']):>7}{span:>12}{pct(c['kind_right'], c['judged']):>12}")
     judged, unsure = sum(c["judged"] for c in per.values()), sum(c["unsure"] for c in per.values())
     L += ["", f"  {judged} judged, {unsure} unsure, {len(sample['main']) - judged - unsure} not looked at yet"]
     for what, label in (("right", "right"), ("kind_right", "kind right (person / place / thing)")):

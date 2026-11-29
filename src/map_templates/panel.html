@@ -1,19 +1,44 @@
     <div id="gm-panel">
-      <div class="sw-band"><a href="__SITE_URL__" title="About Straatwijsheid"><svg viewBox="10.4 18.9 17.2 27.2" aria-hidden="true"><path d="M19 44V24M12.5 29.5 19 21l6.5 8.5" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Straatwijsheid</a></div>
+      <div class="sw-band"><a id="sw-home" href="__SITE_URL__" title="About Straatwijsheid"><svg viewBox="10.4 18.9 17.2 27.2" aria-hidden="true"><path d="M19 44V24M12.5 29.5 19 21l6.5 8.5" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Straatwijsheid</a></div>
       <div class="gm-body">
-      <div id="gm-search">
-        <input id="gm-q" type="search" autocomplete="off" placeholder="Search gemeente, buurt or street" aria-label="Search gemeente, buurt or street">
-        <div id="gm-results"></div>
+        <div id="gm-search">
+          <input id="gm-q" type="search" autocomplete="off" placeholder="Search gemeente, buurt or street" aria-label="Search gemeente, buurt or street">
+          <div id="gm-results"></div>
+        </div>
+        <div id="gm-chips" role="group" aria-label="Gemeenten shown"></div>
+        <div class="gm-hint"><span class="gm-hint-click">Click a buurt on the map to add its gemeente.</span>
+          <button type="button" class="sw-linklike" id="gm-all" data-panel="gm-list" aria-expanded="false" aria-controls="gm-list">All __COUNT__ gemeenten</button></div>
       </div>
-      <b>Streets: gemeente</b>
-      __ROWS__
-      <div class="gm-sec"><b>Layers</b>
+    </div>
+
+    <div id="sw-tools">
+      <button type="button" class="sw-tool" data-panel="ly-box" aria-expanded="false" aria-controls="ly-box">Layers</button>
+      <button type="button" class="sw-tool" data-panel="legend-box" aria-expanded="false" aria-controls="legend-box">Legend</button>
+    </div>
+
+    <div id="gm-list" class="sw-pop" role="dialog" aria-label="Gemeenten" hidden>
+      <div class="sw-pop-head"><b>Gemeenten</b><button type="button" class="sw-close">Done</button></div>
+      <div class="sw-pop-body">
+        <input id="gm-filter" type="search" autocomplete="off" placeholder="Filter the list" aria-label="Filter gemeenten">
+        __ROWS__
+      </div>
+    </div>
+
+    <div id="ly-box" class="sw-pop" role="dialog" aria-label="Layers" hidden>
+      <div class="sw-pop-head"><b>Layers</b><button type="button" class="sw-close">Done</button></div>
+      <div class="sw-pop-body">
         <div class="gm-row"><label><input type="checkbox" class="ly-check" autocomplete="off" data-l="streets" checked> Streets</label></div>
         <div class="gm-row"><label><input type="checkbox" class="ly-check" autocomplete="off" data-l="paths" checked> Paths (footway, cycleway, track)</label></div>
         <div class="gm-row"><label><input type="checkbox" class="ly-check" autocomplete="off" data-l="planned" checked> Roads under construction</label></div>
         <div class="gm-row"><label><input type="checkbox" class="ly-check" autocomplete="off" data-l="buurten" checked> Buurt themes (all gemeenten)</label></div>
       </div>
-      </div>
+    </div>
+
+    <div id="sw-tap" role="dialog" aria-label="Buurt" hidden>
+      <div class="sw-tap-name"><b></b> <span class="sw-muted"></span></div>
+      <div class="sw-tap-text"></div>
+      <button type="button" id="sw-tap-add"></button>
+      <button type="button" id="sw-tap-close">Close</button>
     </div>
     <script>__SCRIPT__</script>
     

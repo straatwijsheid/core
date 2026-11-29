@@ -1,14 +1,7 @@
 
-    <div id="legend-box">
-      <div class="sw-legend-head">
-        <b>Street naming category</b>
-        <button id="legend-toggle" type="button" onclick="
-            var d = document.getElementById('legend-detail');
-            var expanded = d.style.display !== 'none';
-            d.style.display = expanded ? 'none' : 'block';
-            this.textContent = expanded ? 'show detail' : 'hide detail';
-          ">show detail</button>
-      </div>
+    <div id="legend-box" class="sw-pop" role="dialog" aria-label="Legend" hidden>
+      <div class="sw-pop-head"><b>Street naming category</b><button type="button" class="sw-close">Close</button></div>
+      <div class="sw-pop-body">
       <div class="sw-tagline">__TAGLINE__</div>
       <div class="sw-kinds">
         <span style="color:#2563eb;">&#9632;</span> Person<br>
@@ -17,7 +10,7 @@
         <span style="color:#9ca3af;">&#9632;</span> No specific reference confirmed
       </div>
       <div class="sw-note">
-        Color only shown when a specific namesake is confirmed (hover for details).
+        Color only shown when a specific namesake is confirmed (select a street for details).
         A buurt-theme guess with no confirmed individual reference is shown gray,
         even though its category may still be known.
       </div>
@@ -27,6 +20,12 @@
         4 kind inferred from the neighbourhood theme &middot; 5 not identified: where the streets have no (known) name.
         Know one? <a href="__REVIEW_URL__" target="_blank" rel="noopener">Help name them</a> through a review sheet.
       </div>
+      <button id="legend-toggle" type="button" onclick="
+          var d = document.getElementById('legend-detail');
+          var expanded = d.style.display !== 'none';
+          d.style.display = expanded ? 'none' : 'block';
+          this.textContent = expanded ? 'show detail' : 'hide detail';
+        ">show detail</button>
       <div id="legend-detail" style="display:none;">
         <div class="sw-cat sw-cat-person">Person</div>
         __PERSON_ROWS__
@@ -35,5 +34,8 @@
         <div class="sw-cat sw-cat-thing">Thing/concept</div>
         __THING_ROWS__
       </div>
+      <div class="sw-note" id="sw-credits"></div>
+      </div>
     </div>
+    <div id="sw-key" aria-hidden="true"><span><i style="color:#2563eb">&#9632;</i> Person</span><span><i style="color:#16a34a">&#9632;</i> Place</span><span><i style="color:#ea580c">&#9632;</i> Thing</span><span><i style="color:#9ca3af">&#9632;</i> Not confirmed</span></div>
     

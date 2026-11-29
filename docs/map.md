@@ -3,6 +3,10 @@
 `src/build_map.py` (with `map_data.py` for the data files, `map_page.py` and `map_templates/` for the page's markup, style and script, and `map_style.py` for colours and wording) builds an interactive Leaflet map (via folium) from the classified streets: `output/streets_map.html` plus one data file per gemeente under `output/data/`. It is a static site: no server code, just files.
 Serve it with `python3 -m http.server --directory build/output 8765` and open `http://localhost:8765/streets_map.html`. Opened straight from disk it works too, but loads the larger uncompressed files (see [Data files](#data-files)).
 
+## Look
+
+The map uses the Straatwijsheid design tokens and the Overpass font, copied from the website repository into `src/map_design/` (refresh them with `python src/vendor_design.py <website checkout>`). Its stylesheet is `src/map_templates/map.css`. Panel, legend, tooltips and popups follow the visitor's light or dark setting; the basemap does not change. Street, buurt and category colours are set in `map_style.py`.
+
 ## What you see
 
 **Streets.** Each street is a line. A street whose namesake is **identified** (it has a specific label from a trusted source) is drawn in colour; every other street is a thin grey line. Colour is deliberately reserved for confirmed namesakes: a street that only

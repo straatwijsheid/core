@@ -12,7 +12,11 @@ panel = map_page.gemeente_panel(registry, "map_x", render, ["gm0772"])
 pages = {"panel": panel, "legend": map_page.legend(), "footer": map_page.footer("Built today.")}
 for name, html in pages.items():
     assert not re.findall(r"__[A-Z_]+__", html), (name, re.findall(r"__[A-Z_]+__", html))      # every placeholder filled
-assert "<style>" in panel and "window[\"map_x\"]" in panel and "function buildBuurten" in panel
+style = map_page.style()
+assert "--sw-brand:" in style and "url('assets/fonts/overpass-bold.woff2')" in style and "url('fonts/" not in style and "#gm-panel" in style
+for weight in ("regular", "semibold", "bold", "extrabold"):
+    assert (map_page.DESIGN / "fonts" / f"overpass-{weight}.woff2").exists(), weight
+assert 'href="https://straatwijsheid.nl/"' in panel and "window[\"map_x\"]" in panel and "function buildBuurten" in panel
 assert panel.count('class="gm-check"') >= 2 and 'data-g="gm0772" checked' in panel and 'data-g="gm0861" checked' not in panel
 assert "Local landmarks" in pages["legend"] and map_page.TAGLINE in pages["legend"]
 assert "Built today." in pages["footer"]

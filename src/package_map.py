@@ -2,7 +2,8 @@
 
   python src/package_map.py            build/dist/straatwijsheid-map.zip and the unzipped site in build/dist/site/
 
-The site is the map (`index.html`), its per-gemeente data files (`data/`, both the plain `.js` and the pre-gzipped `.js.gz`) and `PROVENANCE.json`.
+The site is the map (`index.html`), its per-gemeente data files (`data/`, both the plain `.js` and the pre-gzipped `.js.gz`), its fonts (`assets/`)
+and `PROVENANCE.json`.
 Nothing else from `build/output/` goes in: the CSVs and reports are separate downloads, not part of the map. Build the map first (`pipeline.py rebuild`).
 The page refers to its data by relative paths, so it works from the root of a domain and from a sub-path such as /straatwijsheid/.
 """
@@ -30,6 +31,7 @@ def package() -> Path:
     SITE.mkdir(parents=True)
     shutil.copy(page, SITE / "index.html")
     shutil.copytree(data, SITE / "data")
+    shutil.copytree(config.OUTPUT / "assets", SITE / "assets")     # the fonts
     prov = config.OUTPUT / "PROVENANCE.json"
     if prov.exists():
         shutil.copy(prov, SITE / "PROVENANCE.json")

@@ -45,3 +45,7 @@ The golden test fixture in `tests/fixture/` contains street *names* and our clas
 ## Personal data
 
 The repositories hold no personal data about contributors beyond git commit metadata (author name and email). Namesakes in the data are overwhelmingly historical or public figures; contributors should not add private details about living private individuals to review sheets.
+
+## Fonts
+
+The map uses **Overpass** (https://overpassfont.org), under the SIL Open Font License 1.1; the licence is in `src/map_design/fonts/OFL.txt` and is published with the map.

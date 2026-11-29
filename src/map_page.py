@@ -1,4 +1,4 @@
-"""The map's page: the head tags, the panel, the legend and the footer. Markup, style and script are files in src/map_templates/;
+"""The map's page: the head tags, the stylesheet, the panel, the legend and the footer. Markup, style and script are files in src/map_templates/;
 this module fills their __PLACEHOLDERS__."""
 import json
 from html import escape
@@ -20,6 +20,20 @@ UNRESOLVED_TEXT = "Where the streets have no (known) name: origin not identified
 
 def template(name: str) -> str:
     return (TEMPLATES / name).read_text(encoding="utf-8")
+
+
+DESIGN = Path(__file__).resolve().parent / "map_design"    # tokens and fonts vendored from the website (vendor_design.py)
+
+
+def style() -> str:
+    """The stylesheet: the design tokens, the @font-face rules (files under assets/fonts/) and the map's own rules. It goes in the
+    body, after Leaflet's stylesheets in the head, so that the map's rules win where both style the same thing."""
+    css = (DESIGN / "fonts.css").read_text(encoding="utf-8") + (DESIGN / "tokens.css").read_text(encoding="utf-8") + template("map.css")
+    return f"<style>\n{css}</style>"
+
+
+def icon_head() -> str:
+    return f'<meta name="theme-color" content="#0b5aa6">\n<link rel="icon" href="{SITE_URL}favicon.svg" type="image/svg+xml">\n'
 
 
 def seo_head() -> str:
@@ -51,7 +65,7 @@ def gemeente_panel(registry: list[dict], map_name: str, render: dict, initial: l
     js_registry = json.dumps([
         {k: g[k] for k in ("id", "name", "bounds", "rv") if k in g} for g in registry
     ])
-    page = template("panel.html").replace("__STYLE__", template("panel.css")).replace("__SCRIPT__", template("panel.js"))
+    page = template("panel.html").replace("__SITE_URL__", SITE_URL).replace("__SCRIPT__", template("panel.js"))
     return page.replace("__ROWS__", rows).replace("__MAP__", json.dumps(map_name)).replace("__REGISTRY__", js_registry)\
         .replace("__RENDER__", json.dumps(render, separators=(",", ":"), ensure_ascii=False)).replace("__INITIAL__", json.dumps(initial))
 
@@ -59,7 +73,7 @@ def gemeente_panel(registry: list[dict], map_name: str, render: dict, initial: l
 def legend() -> str:
     def subgroup_rows(category):
         return "".join(
-            f'<div style="margin:2px 0 2px 14px;"><span style="color:{color};">&#9632;</span> {label}</div>'
+            f'<div class="sw-sub"><span style="color:{color};">&#9632;</span> {label}</div>'
             for label, color, _ in SUBGROUPS[category]
         )
 

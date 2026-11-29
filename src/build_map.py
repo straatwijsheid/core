@@ -3,18 +3,28 @@ with buurt polygons showing the detected theme on hover/click.
 
 This is the entry point; the parts are map_data.py (features and data files), map_page.py and map_templates/ (the page), and
 map_style.py (colours, sub-groups, wording)."""
+import shutil
+from pathlib import Path
+
 import folium
 
 import config
 import gemeenten
 from map_data import build_features, load, write_data
-from map_page import (MAP_DESCRIPTION, REVIEW_URL, SHEET_BASE, TAGLINE, UNRESOLVED_TEXT, footer, gemeente_panel, legend,
-                      seo_head)
+from map_page import (DESIGN, MAP_DESCRIPTION, REVIEW_URL, SHEET_BASE, TAGLINE, UNRESOLVED_TEXT, footer, gemeente_panel, legend,
+                      icon_head, seo_head, style)
 # re-exported: analyze.py, dictionary.py and the tests read these from here
 from map_style import CATEGORY_COLORS, SOURCE_LABELS, SUBGROUPS, TRUSTED_ENTITY_SOURCES, subgroup_color
 from tiers import TIER_NAMES
 
 DEFAULT_GEMEENTE = config.MAP_DEFAULT_GEMEENTE   # the only gemeente switched on at load; the rest load when ticked
+
+
+def copy_fonts(to: Path) -> None:
+    """The fonts the stylesheet asks for, next to the page (with their licence)."""
+    to.mkdir(parents=True, exist_ok=True)
+    for f in sorted((DESIGN / "fonts").iterdir()):
+        shutil.copy(f, to / f.name)
 
 
 def main():
@@ -24,6 +34,9 @@ def main():
     folium.TileLayer(tiles=config.TILE_URL, attr=config.TILE_ATTRIBUTION, name="basemap", max_zoom=19).add_to(m)   # the provider and its credit are settings (src/config.py)
     m.get_root().title = "Straatwijsheid: " + TAGLINE
     m.get_root().header.add_child(folium.Element(seo_head()))
+    m.get_root().header.add_child(folium.Element(icon_head()))
+    m.get_root().html.add_child(folium.Element(style()))
+    copy_fonts(config.OUTPUT / "assets" / "fonts")
 
     bfeats, feats, palette, sheets = build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
     gray_style = {"color": CATEGORY_COLORS["unresolved"], "weight": 1, "opacity": 0.5}

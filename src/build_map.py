@@ -320,13 +320,21 @@ def gemeente_panel(registry: list[dict], map_name: str, render: dict, initial: l
                 return on[p.g] ? text : text + "<br><small>Click to also show the streets of " + esc(gname[p.g]) + "</small>";
               };
             };
-            l.on("click", function () { addGemeente(p.g); });
+            // a click either loads the gemeente (and leaves nothing pinned on screen) or, once it is shown, opens the buurt's popup
+            l.on("click", function (e) {
+              if (on[p.g] === false) {
+                addGemeente(p.g);
+                l.closeTooltip();
+                var el = l.getElement(); if (el && el.blur) el.blur();    // a clicked shape keeps focus, which would keep its tooltip open
+              } else if (p.t !== undefined) {
+                L.popup().setLatLng(e.latlng).setContent("<b>" + esc(p.n) + "</b> (" + esc(p.w) + ")<br>" + esc(p.t) + "<br>confidence: " + p.f).openOn(map);
+              }
+            });
             if (p.t === undefined) {
               l.bindTooltip(tip(esc(p.n) + " (" + esc(p.w) + "): " + (p.o ? "no theme assigned (no named streets here)"
                 : "naming theme not yet analyzed")), {sticky: true, className: "street-tip"});
             } else {
               l.bindTooltip(tip(esc(p.n) + ": " + esc(p.t)), {sticky: true, className: "street-tip"});
-              l.bindPopup("<b>" + esc(p.n) + "</b> (" + esc(p.w) + ")<br>" + esc(p.t) + "<br>confidence: " + p.f);
             }
           }
         });

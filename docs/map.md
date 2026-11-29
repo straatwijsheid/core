@@ -1,13 +1,13 @@
 # Map guide
 
-`src/build_map.py` builds an interactive Leaflet map (via folium) from the classified streets: `output/streets_map.html` plus one data file per gemeente under `output/data/`. It is a static site: no server code, just files.
+`src/build_map.py` (with `map_data.py` for the data files, `map_page.py` and `map_templates/` for the page's markup, style and script, and `map_style.py` for colours and wording) builds an interactive Leaflet map (via folium) from the classified streets: `output/streets_map.html` plus one data file per gemeente under `output/data/`. It is a static site: no server code, just files.
 Serve it with `python3 -m http.server --directory build/output 8765` and open `http://localhost:8765/streets_map.html`. Opened straight from disk it works too, but loads the larger uncompressed files (see [Data files](#data-files)).
 
 ## What you see
 
 **Streets.** Each street is a line. A street whose namesake is **identified** (it has a specific label from a trusted source) is drawn in colour; every other street is a thin grey line. Colour is deliberately reserved for confirmed namesakes: a street that only
 inherits a kind from its buurt's theme is grey, even though its category is known (see [method.md](method.md)). The colour is the category's hue (blue person, green place, orange thing/concept); a darker or lighter shade of it marks the sub-group
-(for example arts, science or statesmen among persons; towns, castles or natural features among places; flora, fauna or crafts among things). The sub-groups are buckets of the finer subcategories, defined in `SUBGROUPS` in `build_map.py`.
+(for example arts, science or statesmen among persons; towns, castles or natural features among places; flora, fauna or crafts among things). The sub-groups are buckets of the finer subcategories, defined in `SUBGROUPS` in `map_style.py`.
 
 **Buurt themes.** Neighbourhood polygons are tinted with their naming theme's colour and carry the theme as a tooltip. A buurt with no theme is an outline only; a tooltip says whether it was analysed and had no named streets, or has not been analysed yet. Clicking a buurt of a gemeente that is not shown adds that gemeente to the selection and loads its streets, without moving the view; the tooltip says so. That click only loads: once the gemeente is shown, clicking a themed buurt opens its popup.
 
@@ -26,7 +26,7 @@ inherits a kind from its buurt's theme is grey, even though its category is know
 
 - **Search.** Type at least two letters to find a gemeente, a buurt or a street; results are grouped, and each shows its gemeente (names repeat). Pick one (click, or arrows and Enter) to show only that gemeente and fly to the result. A street is highlighted and its popup opens;
   if its layer is switched off, it is switched on. Escape clears. The index loads the first time the box is used.
-- **Gemeente checkboxes** with street counts. Only the default gemeente (Eindhoven) is on at load. Ticking one loads its data and refits the view to the selection. *only* shows just that gemeente.
+- **Gemeente checkboxes** with street counts. Only the default gemeente is on at load (Eindhoven; setting `MAP_DEFAULT_GEMEENTE`). Ticking one loads its data and refits the view to the selection. *only* shows just that gemeente.
 - **Layers.** *Streets* (roads and pedestrian streets), *Paths* (footway, cycleway, track), *Roads under construction*, and *Buurt themes* (all gemeenten) are independent switches. A street belongs to one of the first three by its OpenStreetMap type (`way_class`), so switching
   Streets off leaves paths and roads under construction showing. All three are drawn the same way: coloured if identified, grey otherwise.
 

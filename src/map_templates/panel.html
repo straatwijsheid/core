@@ -1,0 +1,21 @@
+
+    <div id="gm-panel" style="position:fixed; top:12px; right:12px; z-index:1000; background:white;
+         padding:10px 14px; border-radius:6px; box-shadow:0 1px 4px rgba(0,0,0,0.3);
+         font-family:sans-serif; font-size:13px; min-width:190px;
+         max-height:calc(100vh - 24px); overflow-y:auto; box-sizing:border-box;">
+      <style>__STYLE__</style>
+      <div id="gm-search">
+        <input id="gm-q" type="search" autocomplete="off" placeholder="Search gemeente, buurt or street" aria-label="Search gemeente, buurt or street">
+        <div id="gm-results"></div>
+      </div>
+      <b>Streets: gemeente</b>
+      __ROWS__
+      <div class="gm-sec"><b>Layers</b>
+        <div class="gm-row"><label><input type="checkbox" class="ly-check" autocomplete="off" data-l="streets" checked> Streets</label></div>
+        <div class="gm-row"><label><input type="checkbox" class="ly-check" autocomplete="off" data-l="paths" checked> Paths (footway, cycleway, track)</label></div>
+        <div class="gm-row"><label><input type="checkbox" class="ly-check" autocomplete="off" data-l="planned" checked> Roads under construction</label></div>
+        <div class="gm-row"><label><input type="checkbox" class="ly-check" autocomplete="off" data-l="buurten" checked> Buurt themes (all gemeenten)</label></div>
+      </div>
+    </div>
+    <script>__SCRIPT__</script>
+    

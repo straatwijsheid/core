@@ -155,7 +155,7 @@ What acquire fetched: one feature per street name, or per buurt. Streets only ca
 
 ### subcategory
 
-The finer kind. The groups are the ones the map's legend shows (`SUBGROUPS` in `src/build_map.py`); a subcategory that is in no group falls under *Other / unspecified* on the map.
+The finer kind. The groups are the ones the map's legend shows (`SUBGROUPS` in `src/map_style.py`); a subcategory that is in no group falls under *Other / unspecified* on the map.
 
 | Category | Map group | Subcategory | Meaning |
 |---|---|---|---|

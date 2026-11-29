@@ -49,12 +49,12 @@ jobs:
           p.write_text(s.replace("</body>", tag + "</body>", 1), encoding="utf-8")
           PY
           fi
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - name: Wait for the uploaded artifact to become visible
         # deploy-pages sometimes runs before the artifact it was just handed is listed ("Found 0 artifact(s)"); a short pause avoids it
         run: sleep 20
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

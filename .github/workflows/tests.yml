@@ -13,13 +13,13 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Knowledge repository (the curated lists the rule tests read)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: straatwijsheid/knowledge
           path: knowledge
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
           cache: pip

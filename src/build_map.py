@@ -314,11 +314,18 @@ def gemeente_panel(registry: list[dict], map_name: str, render: dict, initial: l
           },
           onEachFeature: function (f, l) {
             var p = f.properties;
+            // a gemeente that is not shown yet is offered in the tooltip; the text is worked out each time it opens
+            var tip = function (text) {
+              return function () {
+                return on[p.g] ? text : text + "<br><small>Click to also show the streets of " + esc(gname[p.g]) + "</small>";
+              };
+            };
+            l.on("click", function () { addGemeente(p.g); });
             if (p.t === undefined) {
-              l.bindTooltip(esc(p.n) + " (" + esc(p.w) + "): " + (p.o ? "no theme assigned (no named streets here)"
-                : "naming theme not yet analyzed"), {sticky: true, className: "street-tip"});
+              l.bindTooltip(tip(esc(p.n) + " (" + esc(p.w) + "): " + (p.o ? "no theme assigned (no named streets here)"
+                : "naming theme not yet analyzed")), {sticky: true, className: "street-tip"});
             } else {
-              l.bindTooltip(esc(p.n) + ": " + esc(p.t), {sticky: true, className: "street-tip"});
+              l.bindTooltip(tip(esc(p.n) + ": " + esc(p.t)), {sticky: true, className: "street-tip"});
               l.bindPopup("<b>" + esc(p.n) + "</b> (" + esc(p.w) + ")<br>" + esc(p.t) + "<br>confidence: " + p.f);
             }
           }
@@ -397,6 +404,10 @@ def gemeente_panel(registry: list[dict], map_name: str, render: dict, initial: l
       }
       function sync() {
         document.querySelectorAll('.gm-check').forEach(function (c) { c.checked = on[c.dataset.g]; });
+      }
+      // a click on a buurt of a gemeente that is not shown adds it to the selection; the view stays where the user is looking
+      function addGemeente(id) {
+        if (on[id] === false) { on[id] = true; sync(); apply(false); }
       }
       sync(); document.querySelectorAll('.ly-check').forEach(function (c) { c.checked = layers[c.dataset.l]; });
       document.querySelectorAll('.gm-check').forEach(function (c) {
@@ -543,7 +554,7 @@ def main():
     bfeats = {g: [] for g in gemeente_codes}
     for _, row in buurten.iterrows():
         theme = themes.get((row["gemeente_code"], row["name"]))
-        props = {"n": row["name"], "w": row["wijk"]}
+        props = {"n": row["name"], "w": row["wijk"], "g": row["gemeente_code"].lower()}   # g: the map's gemeente id, so a click can load it
         if theme:
             props.update(t=theme["theme"], c=CATEGORY_COLORS.get(theme["category"], "#9ca3af"), f=theme["confidence"])
         else:

@@ -19,8 +19,6 @@ jobs:
         with:
           repository: straatwijsheid/knowledge
           path: knowledge
-          # the knowledge repository is public, so the default token reads it; the secret is only a fallback for a private knowledge repository (a fine-grained token with read access)
-          token: ${{ secrets.KNOWLEDGE_READ_TOKEN || github.token }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"

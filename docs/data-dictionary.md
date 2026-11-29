@@ -263,6 +263,7 @@ How a classification was reached, in `streets_final.json` and the override layer
 | `surname_unsupported` | A Wikidata surname match rejected: no title or person-naming buurt corroborates it, and the name is probably an ordinary word. |
 | `buurt_theme_override` | The buurt's strong theme overrode a weaker or conflicting individual match (tier 4). |
 | `buurt_theme_fallback` | No confident individual match; the kind is inferred from the buurt's theme (tier 4). |
+| `number_only` | The name is only a number (usually a numbered path): nothing to identify (tier 5). |
 | `title_heuristic` | The name starts with a person title (Burgemeester, Pastoor...): a person, not identified (tier 3). |
 | `claude_knowledge` | A classification from general knowledge: the first-wave hand and language-model classifications, and the rules' own output (tier 2 when it names a specific namesake, tier 3 or 4 for kinds). |
 | `web_search` | Individually researched with a web source (tier 1). |

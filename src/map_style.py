@@ -91,6 +91,7 @@ SOURCE_LABELS = {
     "wikidata_low_similarity": "Wikidata (low-confidence match)",
     "wikidata_no_match": "no match found",
     "surname_unsupported": "Wikidata surname match rejected (no corroborating evidence)",
+    "number_only": "the name is only a number",
     "web_search": "individually researched via web search",
     "osm_etymology": "OpenStreetMap name:etymology tag, resolved via Wikidata",
     "claude_knowledge": "individually researched from general knowledge (not web-verified)",

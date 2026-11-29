@@ -23,6 +23,7 @@ from typing import Optional
 from rules import directional, species, surnames, vocabulary
 from rules.base import ROOT, Context, core, is_local, LOCAL_SUBCATEGORIES
 from rules.compound import is_compound
+from reconcile import is_number_only
 from tiers import evidence_tier
 
 Kind = tuple[str, Optional[str]]
@@ -112,6 +113,8 @@ def load_wikidata_records(root: Path = ROOT) -> dict:
 
 def _wikidata_candidate(rec):
     """(kind, strength class, label, description) for one Wikidata cache record, or None."""
+    if is_number_only(rec.get("street") or ""):
+        return None                                       # the lookup only found the number itself
     src, cat, conf = rec.get("source"), rec.get("category"), rec.get("confidence") or 0
     label, desc = rec.get("wikidata_label"), rec.get("wikidata_description") or ""
     if src == "wikidata" and cat in ("person", "place", "thing") and conf >= 0.7:

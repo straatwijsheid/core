@@ -1,0 +1,97 @@
+/* The map's look. Colours, type, radii and spacing are the Straatwijsheid tokens (src/map_design/, vendored from the website). Street,
+   buurt and category colours are data, not design, and come from map_style.py. Dark mode follows the visitor's system setting; the
+   basemap tiles stay as OpenStreetMap draws them. */
+:root { --sw-band: #0b5aa6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sw-band: #0b3a6b; } }
+
+html, body, .leaflet-container, .leaflet-container button, .leaflet-container input { font-family: var(--sw-font-body); }
+
+/* cards: the panel and the legend */
+#gm-panel, #legend-box {
+  position: fixed; z-index: 1000; box-sizing: border-box; background: var(--sw-surface); color: var(--sw-ink);
+  border: 1px solid var(--sw-line); border-radius: var(--sw-radius-md); box-shadow: 0 2px 10px rgba(0,0,0,0.22);
+  font: 13px/1.4 var(--sw-font-body); overflow-y: auto;
+}
+#gm-panel { top: 12px; right: 12px; min-width: 210px; max-height: calc(100vh - 24px); }
+#gm-panel .gm-body { padding: 10px 12px 12px; }
+#legend-box { bottom: 44px; left: 30px; max-height: calc(100vh - 150px); padding: 10px 14px 12px; }
+
+/* the blue sign band with its orange edge, as in the website's header */
+.sw-band {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 8px 12px 7px;
+  background: var(--sw-band); border-bottom: 4px solid #ff6a13;
+}
+.sw-band a { display: flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font: 800 17px/1 var(--sw-font-heading); }
+.sw-band a:hover, .sw-band a:focus { color: #fff; text-decoration: underline; }
+.sw-band svg { width: 14px; height: 22px; flex: none; }
+
+#gm-panel b, #legend-box b, .leaflet-popup-content b { font-weight: 700; }
+#gm-panel label { margin: 0; cursor: pointer; }
+#gm-panel input[type="checkbox"] { accent-color: var(--sw-brand); }
+#gm-panel .gm-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 3px 0; }
+#gm-panel .gm-count { color: var(--sw-ink-muted); font-size: 11px; }
+#gm-panel .gm-only { font-size: 11px; color: var(--sw-link); text-decoration: none; }
+#gm-panel .gm-only:hover { text-decoration: underline; }
+#gm-panel .gm-sec { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--sw-line); }
+#gm-q {
+  width: 100%; box-sizing: border-box; padding: 6px 9px; font-size: 13px; margin-bottom: 8px;
+  color: var(--sw-ink); background: var(--sw-paper); border: 1px solid var(--sw-line); border-radius: var(--sw-radius-sm);
+}
+#gm-q::placeholder { color: var(--sw-ink-muted); opacity: 1; }
+#gm-results .gm-grp { margin: 4px 0 1px; font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--sw-ink-muted); letter-spacing: .04em; }
+#gm-results .gm-hit { padding: 3px 5px; cursor: pointer; border-radius: var(--sw-radius-sm); line-height: 1.25; }
+#gm-results .gm-hit.act, #gm-results .gm-hit:hover { background: var(--sw-person-tint); }
+#gm-results .gm-hit small { color: var(--sw-ink-muted); }
+#gm-results .gm-none { color: var(--sw-ink-muted); font-size: 12px; padding: 3px 5px; }
+
+/* legend */
+.sw-legend-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sw-legend-head b { font-family: var(--sw-font-heading); font-size: 14px; }
+#legend-toggle {
+  font-size: 11px; font-weight: 600; padding: 3px 8px; cursor: pointer; color: #1b1f2a; background: #ff6a13;
+  border: 0; border-radius: var(--sw-radius-sm); white-space: nowrap;
+}
+.sw-tagline { font-size: 11px; color: var(--sw-ink-muted); font-style: italic; }
+.sw-kinds { margin-top: 6px; }
+.sw-note { margin-top: 6px; font-size: 11px; color: var(--sw-ink-muted); max-width: 230px; }
+#legend-detail { margin-top: 8px; border-top: 1px solid var(--sw-line); padding-top: 6px; }
+.sw-cat { font-weight: 700; margin-top: 6px; }
+.sw-cat:first-child { margin-top: 0; }
+.sw-cat-person { color: var(--sw-person-text); }
+.sw-cat-place { color: var(--sw-place-text); }
+.sw-cat-thing { color: var(--sw-thing-text); }
+.sw-sub { margin: 2px 0 2px 14px; }
+
+/* tooltips and popups */
+.leaflet-tooltip, .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+  background: var(--sw-surface); color: var(--sw-ink); border-color: var(--sw-line);
+}
+.leaflet-tooltip { font-size: 13px; border-radius: var(--sw-radius-sm); border-top: 3px solid var(--sw-brand); }
+.leaflet-tooltip-top::before { border-top-color: var(--sw-surface); }
+.leaflet-tooltip-bottom::before { border-bottom-color: var(--sw-brand); }
+.leaflet-tooltip-left::before { border-left-color: var(--sw-surface); }
+.leaflet-tooltip-right::before { border-right-color: var(--sw-surface); }
+.leaflet-popup-content-wrapper { border-radius: var(--sw-radius-md); border-top: 4px solid #ff6a13; }
+.leaflet-popup-content { font-size: 13px; line-height: 1.45; }
+.leaflet-container a.leaflet-popup-close-button { color: var(--sw-ink-muted); }
+.leaflet-container a, #legend-box a { color: var(--sw-link); }
+.sw-band a, .leaflet-container .sw-band a { color: #fff; }
+.sw-muted { color: var(--sw-ink-muted); }
+.street-tip { white-space: normal; width: max-content; max-width: 340px; overflow-wrap: break-word; }   /* max-content: an absolutely placed tooltip near the right edge would otherwise shrink to one letter per line */
+
+/* Leaflet's own controls and the provenance footer */
+.leaflet-bar a, .leaflet-bar a:hover, .leaflet-container .leaflet-bar a { background: var(--sw-surface); color: var(--sw-ink); border-bottom-color: var(--sw-line); }
+.leaflet-container .leaflet-control-attribution { background: var(--sw-surface); color: var(--sw-ink-muted); }
+.sw-foot {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 900; padding: 2px 8px; font: 11px var(--sw-font-body);
+  background: var(--sw-surface); color: var(--sw-ink-muted); border-top: 1px solid var(--sw-line);
+}
+/* leave room for Leaflet's credit box in the bottom right corner, so it does not cover the end of the line */
+@media (min-width: 700px) { .sw-foot { padding-right: 300px; } }
+/* on a narrow screen there is no room beside it: lift the credit box above the (taller, wrapped) footer instead */
+@media (max-width: 699px) { .leaflet-bottom.leaflet-right { bottom: 48px; } }
+
+/* keyboard focus is always visible */
+#gm-panel :focus-visible, #legend-box :focus-visible, .leaflet-container a:focus-visible, .leaflet-container button:focus-visible {
+  outline: 3px solid var(--sw-focus); outline-offset: 1px;
+}

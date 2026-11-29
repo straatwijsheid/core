@@ -29,7 +29,7 @@ To look at the packaged site before publishing: `python3 -m http.server --direct
 
 ## What is in the package
 
-`index.html` (the map), `data/` (per-gemeente data, the buurt polygons and the search index, each as plain `.js` and pre-gzipped `.js.gz`), `PROVENANCE.json`, `.nojekyll`. Not the CSVs or the reports: they are separate downloads.
+`index.html` (the map), `data/` (per-gemeente data, the buurt polygons and the search index, each as plain `.js` and pre-gzipped `.js.gz`), `assets/` (the Overpass fonts and their licence), `PROVENANCE.json`, `.nojekyll`. Not the CSVs or the reports: they are separate downloads.
 
 ## Before the map is public
 

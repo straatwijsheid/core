@@ -15,7 +15,7 @@
       };
       var tpl = function (f, brief) {   // brief = hover tooltip: description shortened, no link (it cannot be clicked there); the click popup has it all
         var p = f.properties, h = "<b>" + esc(p.n) + "</b><br>";
-        var tier = p.t ? "<br><span style='color:#555'>Evidence tier " + p.t + ": " + esc(R.tiers[p.t]) + "</span>" : "";
+        var tier = p.t ? "<br><span class='sw-muted'>Evidence tier " + p.t + ": " + esc(R.tiers[p.t]) + "</span>" : "";
         if (p.e === undefined) {
           if (p.t === undefined || p.t === 5) return h + R.unresolved + (p.t === 5 && p.c && p.c !== "unresolved" ? "<br>Best guess: " + esc(p.c) + "/" + esc(p.s || "") : "") + tier + help(p, brief);
           return h + "No specific namesake identified<br>Kind: " + esc(p.c) + (p.s ? "/" + esc(p.s) : "") + tier + help(p, brief);

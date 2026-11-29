@@ -323,11 +323,11 @@
   "gemeente_code": "GM0772",
   "street": "17",
   "buurt": "Bergen",
-  "category": "thing",
+  "category": "unresolved",
   "subcategory": null,
   "entity_label": null,
-  "source": "wikidata_thing_match",
-  "evidence_tier": 4
+  "source": "number_only",
+  "evidence_tier": 5
  },
  {
   "gemeente": "Eindhoven",

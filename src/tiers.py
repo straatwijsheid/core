@@ -24,7 +24,7 @@ TIER_NAMES = {
     5: "Not identified",
 }
 
-WEAK_SOURCES = {"wikidata_weak_match", "wikidata_no_match", "wikidata_low_similarity", "surname_unsupported"}
+WEAK_SOURCES = {"wikidata_weak_match", "wikidata_no_match", "wikidata_low_similarity", "surname_unsupported", "number_only"}
 THEME_SOURCES = {"buurt_theme_override", "buurt_theme_fallback"}
 EXTERNAL_SOURCES = {"wikidata", "web_search", "osm_etymology"}
 LOCAL_FEATURE = "local_landscape_feature"

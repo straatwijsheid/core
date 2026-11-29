@@ -66,6 +66,21 @@ def plausible_person_entity(label, description) -> bool:
     return not (_NOT_A_PERSON_DESC.search(description) or _STREET_WORD_LABEL.search(label))
 
 
+_NUMBER_ONLY = re.compile(r"\s*\d+\s*[A-Za-z]?\s*")
+
+
+def is_number_only(street: str) -> bool:
+    """A "street" whose name is just a number, with at most one letter ('9', '12a'): usually a numbered path. There is nothing to
+    identify, although a lookup finds the number itself ('9: natural number')."""
+    return bool(_NUMBER_ONLY.fullmatch(street))
+
+
+def as_number_only(row: dict) -> None:
+    row.update(category="unresolved", subcategory=None, entity_label=None, entity_description=None, confidence=0.0, source="number_only",
+               notes="The name is only a number: nothing to identify")
+    row.pop("source_url", None)
+
+
 def load_json(path: Path):
     return json.loads(path.read_text())
 
@@ -223,6 +238,12 @@ def reconcile(wikidata_results: list[dict], context: dict, themes_by_buurt: dict
             row["entity_description"] = None
 
         final.append(row)
+
+    # last, over every row: the loop above has early exits, and its theme logic would read a number as a person or place of the
+    # buurt's theme. Rules and corrections are applied afterwards and can still say what a numbered path is
+    for row in final:
+        if is_number_only(row["street"]):
+            as_number_only(row)
     return final
 
 

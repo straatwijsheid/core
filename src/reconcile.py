@@ -57,13 +57,23 @@ _STREET_WORD_LABEL = re.compile(
 )
 
 
+# Things named after the person, or sharing the words of the street name. Matched only against how the description *starts*
+# (what the item is), because the same words occur in the descriptions of people: "book publisher", "sea captain", "church father".
+_OBJECT_DESC = re.compile(
+    r"(painting|photograph|statue|bust)\b(?! *(maker|er\b))|book by\b|(passengers? )?ship\b(?!owner| *builder)|"
+    r"((primary|secondary) )?school($| in\b)|(bridge|port|church|house|museum) in\b|former (hotel|monastery|convent|school|church)|"
+    r"country on\b|sea$|section of\b|species of\b|apple cultivar|decoration of\b|head of government of\b",
+    re.IGNORECASE,
+)
+
+
 def plausible_person_entity(label, description) -> bool:
     """For title-prefixed streets ("Generaal Anthinglaan") Wikidata usually only finds the
     street itself, a tram stop, a windmill... Keep a matched entity only if it looks like
     an actual person."""
     if not label or not description:
         return False
-    return not (_NOT_A_PERSON_DESC.search(description) or _STREET_WORD_LABEL.search(label))
+    return not (_NOT_A_PERSON_DESC.search(description) or _OBJECT_DESC.match(description) or _STREET_WORD_LABEL.search(label))
 
 
 _NUMBER_ONLY = re.compile(r"\s*\d+\s*[A-Za-z]?\s*")

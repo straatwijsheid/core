@@ -7,8 +7,9 @@
   python src/review_sheet.py --all --inputs F.json.gz   # regenerate from that file, without the build (what the knowledge repository's workflow does)
 
 The sheet is Dutch first, English beside it (bilingual headers). Sections: streets read as a person with no namesake (per buurt), further
-checks, place readings and surname readings that the switched-off rules would change (`wikidata_place_review`, `bare_surname`), and streets
-whose kind rests on the buurt's theme alone. A street is asked about once, in the first section that claims it.
+checks, place readings and surname readings that the switched-off rules would change (`wikidata_place_review`, `bare_surname`), streets
+whose name we have only inferred (tier 4 with a namesake: the map names it, but nothing confirms it), and streets whose kind rests on the
+buurt's theme alone. A street is asked about once, in the first section that claims it.
 
 The sheet is the contributor's form: they type into the "Your answer" column (free text, easy in the GitHub editor), e.g.
 `Jan Ban, organist` or `wrong: not a composer street`. Regenerating keeps every answer already in the file: it is read back from
@@ -47,6 +48,9 @@ S_PLACES = ("Is dit wel een plaats? (Is this really a place?)",
 S_SURNAMES = ("Achternaam of gewoon woord? (Surname or ordinary word?)",
               "Deze naam staat in Wikidata als achternaam, maar is ook een gewoon woord. Ons voorstel is nog niet toegepast. "
               "*These names are in Wikidata as a family name but are also ordinary words; our proposal is not applied yet. Which is it, and who if a person?*\n")
+S_INFERRED = ("Naam afgeleid, graag bevestigen (Name inferred: please confirm)",
+              "Hier noemt de kaart een naamgever die we alleen hebben afgeleid, bijvoorbeeld uit de straten eromheen of een onzekere overeenkomst. "
+              "Klopt dat? *The map names a namesake here that we have only inferred, for example from the surrounding streets or an uncertain match. Is it right?*\n")
 S_THEME = ("Gelezen via het buurtthema (Read from the buurt's theme only)",
            "Het soort naamgever volgt hier alleen uit het thema van de buurt, niet uit de naam zelf. Klopt het? "
            "*The kind here follows from the buurt's theme alone, not from the name itself. Is it right?*\n")
@@ -111,6 +115,12 @@ def theme_read(rows: list[dict], code: str) -> list[dict]:
                    and not (r["category"] == "person" and not r.get("entity_label"))), key=lambda r: r["street"])
 
 
+def inferred_names(rows: list[dict], code: str) -> list[dict]:
+    """Streets that show a namesake which is only inferred (tier 4): named, so nothing else asks about them, yet unconfirmed."""
+    return sorted((r for r in rows if r["gemeente_code"] == code and r["evidence_tier"] == 4 and r.get("entity_label")
+                   and r["category"] in ("person", "place", "thing")), key=lambda r: r["street"])
+
+
 def anchor(heading: str, seen: dict | None = None) -> str:
     """The id GitHub gives a heading: lower case, punctuation removed, spaces to hyphens; a repeat gets -1, -2..."""
     a = re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
@@ -149,7 +159,8 @@ def kind(r) -> str:
     get = r.get if isinstance(r, dict) else lambda k: getattr(r, k, None)
     sub = (get("subcategory") or "").replace("_", " ")
     label = get("entity_label")
-    return f"{get('category')}: {sub}{f' ({label})' if label else ''}" if sub or label else str(get("category"))
+    detail = " ".join(x for x in (sub, f"({label})" if label else "") if x)
+    return f"{get('category')}: {detail}" if detail else str(get("category"))
 
 
 def table(header: list[str], rows: list[list]) -> list[str]:
@@ -157,9 +168,10 @@ def table(header: list[str], rows: list[list]) -> list[str]:
 
 
 def render(name: str, by: dict[str, list[dict]], notes: dict, extra: list[dict], answers: dict[str, str],
-           held: dict[str, list[tuple]] | None = None, themed: list[dict] | None = None, settled: set[str] = frozenset()) -> str:
+           held: dict[str, list[tuple]] | None = None, themed: list[dict] | None = None, settled: set[str] = frozenset(), inferred: list[dict] | None = None) -> str:
     """The sheet text. `notes`: street -> our note; `extra`: further checks ({street, buurt, question}); `answers`: street -> answer to keep;
-    `held`: {"places": [...], "surnames": [...]} of (street, now, proposal, note); `themed`: streets read from the buurt theme only.
+    `held`: {"places": [...], "surnames": [...]} of (street, now, proposal, note); `themed`: streets read from the buurt theme only;
+    `inferred`: streets whose namesake is only inferred.
     A street appears once: in the first section that asks about it. `settled`: streets that already have a correction; an answer for one of those
     that is no longer asked about is dropped instead of being kept in the last section."""
     used: set[str] = set()      # streets whose answer has a place in this sheet
@@ -198,6 +210,13 @@ def render(name: str, by: dict[str, list[dict]], notes: dict, extra: list[dict],
             out.extend(table(["Straat (Street)", "Nu (Now)", "Voorstel (Proposal)", "Onze notitie (Our note)", ANSWER], [
                 f"| {cell(s)} | {cell(now)} | {cell(prop)} | {cell(note)[:160]} |{tail(answer(s))}" for s, now, prop, note in sorted(items)]))
             out.append("")
+    inferred = [r for r in (inferred or []) if r["street"] not in asked]
+    asked |= {r["street"] for r in inferred}
+    if inferred:
+        heading(S_INFERRED)
+        out.extend(table(["Straat (Street)", "Buurt", "Wij lezen het als (We read it as)", ANSWER], [
+            f"| {cell(r['street'])} | {cell(r['buurt']) if isinstance(r['buurt'], str) else ''} | {cell(kind(r))} |{tail(answer(r['street']))}" for r in inferred]))
+        out.append("")
     themed = [r for r in (themed or []) if r["street"] not in asked]
     if themed:
         heading(S_THEME)
@@ -233,7 +252,7 @@ def build(code: str, rows: list[dict], existing: str = "", held: dict | None = N
     n = knowledge.read_json(knowledge.gemeente_dir(code) / "review_notes.json", {})
     corrected = {c["street"] for c in knowledge.read_json(knowledge.gemeente_dir(code) / "corrections.json", {}).get("corrections", [])}
     return render(gem.name_of(code), candidates(rows, code), n.get("notes", {}), n.get("extra", []), parse_answers(existing),
-                  (held or {}).get(code), theme_read(rows, code), corrected)
+                  (held or {}).get(code), theme_read(rows, code), corrected, inferred_names(rows, code))
 
 
 ROW_FIELDS = ("gemeente_code", "street", "buurt", "category", "subcategory", "entity_label", "evidence_tier", "source", "buurt_theme")

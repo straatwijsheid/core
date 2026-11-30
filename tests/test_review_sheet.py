@@ -10,7 +10,7 @@ import review_sheet as R
 
 def _row(street, buurt="B", sub="musician_composer", tier=3, label=None, theme="Composers"):
     return {"gemeente_code": "GM1", "street": street, "buurt": buurt, "category": "person", "subcategory": sub,
-            "evidence_tier": tier, "entity_label": label, "buurt_theme": theme}
+            "evidence_tier": tier, "entity_label": label, "buurt_theme": theme, "source": "title_heuristic"}
 
 
 def _sheet(rows, answers=None, notes=None, extra=()):
@@ -66,6 +66,23 @@ def test_sections_and_each_street_once():
         assert f"## {title}" in text
     assert R.parse_answers(text) == {"Molen": "een molen", "Lindenlaan": "ja"} and R.ORPHANS not in text
     assert "Uw antwoord (Your answer)" in text and "Welkom!" in text
+
+
+def test_an_inferred_name_is_still_asked_about():
+    inferred = dict(_row("Huygenstraat", tier=4, label="Constantijn Huygens", sub="writer_poet"), source="claude_knowledge")
+    rows = [inferred, _row("Bachstraat", tier=2, label="Bach"), _row("Oranjestraat", tier=3, label="House of Orange"), _row("Banstraat", tier=4),
+            dict(_row("Dorpstraat", tier=4), source="buurt_theme_fallback", category="place", subcategory="foreign_town")]
+    assert [r["street"] for r in R.inferred_names(rows, "GM1")] == ["Huygenstraat"] and R.inferred_names(rows, "GM2") == []
+
+    def sheet(answers):      # settled: the street has a correction, which is where an inferred name can come from
+        return R.render("G", R.candidates(rows, "GM1"), {}, [], answers, None, R.theme_read(rows, "GM1"), {"Huygenstraat"},
+                        R.inferred_names(rows, "GM1"))
+    text = sheet({"Huygenstraat": "ja, de dichter"})
+    assert f"## {R.S_INFERRED[0]}" in text and "writer poet (Constantijn Huygens)" in text
+    assert text.count("| Huygenstraat |") == 1 and R.parse_answers(text) == {"Huygenstraat": "ja, de dichter"} and R.ORPHANS not in text
+    assert R.placements(text)["Huygenstraat"] == R.anchor(R.S_INFERRED[0])
+    assert sheet(R.parse_answers(text)) == text
+    assert R.kind({"category": "thing", "entity_label": "Trek"}) == "thing: (Trek)" and R.kind({"category": "thing"}) == "thing"
 
 
 def test_old_english_sheet_still_parses():

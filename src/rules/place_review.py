@@ -27,7 +27,7 @@ def corrections() -> dict:
 def review(ctx: Context) -> list[Override]:
     nap, named, out = corrections()["not_a_place"], corrections()["named_places"], []
     for r in ctx.final:
-        if r["source"] != "wikidata" or r["category"] != "place":
+        if r["source"] not in ("wikidata", "wikidata_unconfirmed") or r["category"] != "place":
             continue
         g, s = r["gemeente_code"], r["street"]
         if s in nap:

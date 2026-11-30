@@ -132,6 +132,7 @@ WAY_CLASSES = {
 
 SOURCES = {
     "wikidata": "A confident Wikidata match for the street name, consistent with its buurt (tier 1).",
+    "wikidata_unconfirmed": "An automatic Wikidata match with at least one other plausible match and nothing independent supporting the choice: the name is shown, but as unconfirmed (tier 2; rule `unconfirmed_match`, `src/rules/unconfirmed.py`). Often right.",
     "wikidata_surname_only": "Matched only to a Wikidata *family name* item: the surname exists, but not whom the street honours. No namesake is asserted.",
     "wikidata_weak_match": "A Wikidata match too weak to trust; the street stays unresolved unless a theme or a rule decides otherwise.",
     "wikidata_low_similarity": "A Wikidata match whose label barely resembles the street name.",
@@ -181,7 +182,7 @@ SUBCATEGORIES = {
 
 TIER_MEANING = {
     1: "A specific namesake backed by Wikidata, OpenStreetMap's etymology tags or a web source.",
-    2: "A specific namesake from general knowledge, not verified.",
+    2: "A specific namesake that is not verified: from general knowledge, or an automatic Wikidata match that another match could replace and nothing supports (`wikidata_unconfirmed`).",
     3: "No individual, but the name itself shows the kind: a title or first-name pattern, a species word, a trade term, a surname match, a kind-only label.",
     4: "The kind rests on the buurt's naming theme, or on a weak match to a thing, not on the name.",
     5: "No namesake and no kind: generic or local names, anything unresolved.",

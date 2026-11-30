@@ -255,6 +255,7 @@ How a classification was reached, in `streets_final.json` and the override layer
 | Value | Meaning |
 |---|---|
 | `wikidata` | A confident Wikidata match for the street name, consistent with its buurt (tier 1). |
+| `wikidata_unconfirmed` | An automatic Wikidata match with at least one other plausible match and nothing independent supporting the choice: the name is shown, but as unconfirmed (tier 2; rule `unconfirmed_match`, `src/rules/unconfirmed.py`). Often right. |
 | `wikidata_surname_only` | Matched only to a Wikidata *family name* item: the surname exists, but not whom the street honours. No namesake is asserted. |
 | `wikidata_weak_match` | A Wikidata match too weak to trust; the street stays unresolved unless a theme or a rule decides otherwise. |
 | `wikidata_low_similarity` | A Wikidata match whose label barely resembles the street name. |
@@ -277,7 +278,7 @@ Derived from a street's other fields by `src/tiers.py`; lower is stronger, and r
 | Tier | Name | Meaning |
 |---|---|---|
 | 1 | Identified (external evidence) | A specific namesake backed by Wikidata, OpenStreetMap's etymology tags or a web source. |
-| 2 | Identified (from knowledge, unverified) | A specific namesake from general knowledge, not verified. |
+| 2 | Identified (unverified) | A specific namesake that is not verified: from general knowledge, or an automatic Wikidata match that another match could replace and nothing supports (`wikidata_unconfirmed`). |
 | 3 | Kind known from the name | No individual, but the name itself shows the kind: a title or first-name pattern, a species word, a trade term, a surname match, a kind-only label. |
 | 4 | Kind inferred from neighbourhood theme or weak match | The kind rests on the buurt's naming theme, or on a weak match to a thing, not on the name. |
 | 5 | Not identified | No namesake and no kind: generic or local names, anything unresolved. |
@@ -311,10 +312,11 @@ Layers are applied in this order; a later one wins on the same street. `legacy_h
 | 9 | `person_consensus` | unidentified person streets take the kind of person the buurt supports |
 | 10 | `theme_forced_name_fit` | labels forced by a buurt theme need support from the name itself |
 | 11 | `wikidata_place_review` | accepted Wikidata place matches that are not places, or have a misleading description |
-| 12 | `name_resolver` | name-level resolver: kinds (and backed names) for streets at tiers 3-5, reviewed-safe changes only |
-| 13 | `osm_places` | street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2 |
-| 14 | `osm_etymology` | OpenStreetMap name:etymology(:wikidata) -> the namesake, tier 1 (conflicts with our tier 1-2 are left alone) |
-| 15 | `corrections` | reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json |
+| 12 | `unconfirmed_match` | automatic Wikidata matches that another match could replace and nothing supports -> same name, unconfirmed (tier 2) |
+| 13 | `name_resolver` | name-level resolver: kinds (and backed names) for streets at tiers 3-5, reviewed-safe changes only |
+| 14 | `osm_places` | street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2 |
+| 15 | `osm_etymology` | OpenStreetMap name:etymology(:wikidata) -> the namesake, tier 1 (conflicts with our tier 1-2 are left alone) |
+| 16 | `corrections` | reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json |
 
 ## Knowledge files
 

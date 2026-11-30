@@ -21,7 +21,7 @@ Every street carries an `evidence_tier`, computed from its final record by `src/
 | Tier | Meaning | Typical basis |
 |---|---|---|
 | 1 | Identified, external evidence | a Wikidata match, an OpenStreetMap `name:etymology` tag, or a web source |
-| 2 | Identified from knowledge, unverified | a namesake from general knowledge, not checked against a source |
+| 2 | Identified, unverified | a namesake from general knowledge, not checked against a source, or an automatic Wikidata match that another match could replace and nothing supports |
 | 3 | Kind known from the name | no individual, but the name shows the kind: a title (Burgemeester), a species word, a trade term, a surname match |
 | 4 | Kind inferred from the buurt | the kind rests on the neighbourhood theme, or on a weak "thing" match |
 | 5 | Not identified | generic or local names, anything unresolved |
@@ -41,7 +41,10 @@ The first-pass logic is in `src/reconcile.py`; everything after it is an overrid
 5. **Rules add what Wikidata cannot**: species, composers, saints, directional roads (`Eindhovensedijk` leads to Eindhoven), titles, places named after a nearby feature, consistency audits. Each rule owns one override layer.
 6. **OpenStreetMap etymology** (`name:etymology:wikidata`) is independent evidence from the mapping community. It names the namesake (tier 1). It is applied only where it does not conflict: as new information for streets at tiers 3 to 5, or as an upgrade where
    our own tier 1 or 2 kind agrees. Where our classification and OSM disagree on the category, the street is left alone and reported (`src/osm_report.py`) for review; the confirmed case is then settled by a correction.
-7. **Reviewed corrections** are last and strongest. A person who looked at the street decides, and gives a reason.
+7. **Unconfirmed automatic matches.** A Wikidata match stops counting as external evidence when another item could just as well be meant and nothing supports the choice: no OpenStreetMap tag or reviewed answer for the name points to the same item,
+   the surrounding streets do not fit it better, and it is not far better known than the others. The name stays, as tier 2 (`wikidata_unconfirmed`), and the review sheet asks about it. This is a signal, not a verdict: in a test on OpenStreetMap-tagged streets
+   not seen while the rule was written (216 streets), 55% of marked answers disagreed with the tag (95% range 37-73%) against 15% of unmarked ones, and the rule caught 39% of the wrong answers. So a marked answer is often right, and an unmarked one can still be wrong.
+8. **Reviewed corrections** are last and strongest. A person who looked at the street decides, and gives a reason.
 
 ## Principles
 

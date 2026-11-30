@@ -16,10 +16,12 @@
         function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
       // a street the gemeente's review sheet asks about links to it (its own buurt); other tier 3-5 streets get the general call to contribute
       var help = function (p, brief) {
-        if (brief || !p.t || p.t < 3) return "";
+        var unconfirmed = p.b === "wikidata_unconfirmed";      // named, but we ask whether it is right
+        if (brief || !p.t || (p.t < 3 && !unconfirmed)) return "";
         var g = p.a !== undefined && G.filter(function (x) { return x.id === p.g; })[0];
-        if (g && g.rv) return "<br><a href='" + R.sheetBase + g.rv + "#" + esc(p.a) + "' target='_blank' rel='noopener'>Know who this is? Answer in the review sheet for " + esc(g.name) + "</a>";
-        return "<br><a href='" + R.reviewUrl + "' target='_blank' rel='noopener'>Know who this is? Help name it</a>";
+        var ask = unconfirmed ? "Is this right?" : "Know who this is?";
+        if (g && g.rv) return "<br><a href='" + R.sheetBase + g.rv + "#" + esc(p.a) + "' target='_blank' rel='noopener'>" + ask + " Answer in the review sheet for " + esc(g.name) + "</a>";
+        return "<br><a href='" + R.reviewUrl + "' target='_blank' rel='noopener'>" + ask + (unconfirmed ? " Help check it" : " Help name it") + "</a>";
       };
       var tpl = function (f, brief) {   // brief = hover tooltip: description shortened, no link (it cannot be clicked there); the click popup has it all
         var p = f.properties, h = "<b>" + esc(p.n) + "</b><br>";
@@ -30,8 +32,9 @@
         }
         h += "Likely named after: <b>" + esc(p.e) + "</b>" + (p.d ? " &mdash; " + esc(brief && p.d.length > 200 ? p.d.slice(0, 200).replace(/ +[^ ]*$/, "") + "&hellip;" : p.d) : "");
         if (p.u && !brief) h += ' &nbsp;<a href="' + esc(p.u) + '" target="_blank" rel="noopener">[source]</a>';
-        return h + "<br>Category: " + esc(p.c) + "/" + esc(p.s || "") + " &middot; confidence: " + p.l + " (" + p.f
-          + ")<br>Basis: " + esc(R.basis[p.b] || p.b || "unknown") + tier;
+        // the lookup's score would read as certainty next to "unconfirmed", so those show none
+        return h + "<br>Category: " + esc(p.c) + "/" + esc(p.s || "") + (p.b === "wikidata_unconfirmed" ? "" : " &middot; confidence: " + p.l + " (" + p.f + ")")
+          + "<br>Basis: " + esc(R.basis[p.b] || p.b || "unknown") + tier + help(p, brief);
       };
       // Visual line and hover/click zone are separate: the visible line stays thin and
       // faint (non-interactive), while an invisible, wider line on top catches the

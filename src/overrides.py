@@ -26,7 +26,7 @@ LEGACY = "legacy_hand"
 # wrote; the audits check the classifiers' result; the resolver and OSM rules work on what is still unresolved or verify it). Reviewed
 # corrections are last. rules/run.py imports this list.
 PRECEDENCE = ["vocabulary", "titles", "directional_road", "species", "label_cleanup", "bare_surname", "same_name_harmonise", "person_consensus",
-              "theme_forced_name_fit", "wikidata_place_review", "name_resolver", "osm_places", "osm_etymology", "corrections"]
+              "theme_forced_name_fit", "wikidata_place_review", "unconfirmed_match", "name_resolver", "osm_places", "osm_etymology", "corrections"]
 LAYER_ORDER = [LEGACY] + PRECEDENCE
 FIELDS = ("category", "subcategory", "entity_label", "entity_description", "confidence", "source", "source_url", "notes")
 

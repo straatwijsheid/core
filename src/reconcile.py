@@ -20,7 +20,7 @@ STRONG_THEME_THRESHOLD = 0.8
 # sources whose entity_label/entity_description reflect an actual identification,
 # as opposed to a rejected/weak guess or a generic theme inference
 TRUSTED_ENTITY_SOURCES = {
-    "wikidata", "wikidata_surname_only",
+    "wikidata", "wikidata_unconfirmed", "wikidata_surname_only",
     "web_search", "osm_etymology", "claude_knowledge",
 }
 

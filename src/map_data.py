@@ -107,6 +107,8 @@ def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
         for key, field in (("d", "entity_description"), ("u", "source_url")):
             if isinstance(row[field], str) and row[field]:
                 props[key] = row[field]
+        if row["name"] in sheets.get(row["gemeente_code"], {}):
+            props["a"] = sheets[row["gemeente_code"]][row["name"]]           # a named street the sheet asks about (e.g. an unconfirmed match)
         feats[row["gemeente_code"]].append({"type": "Feature", "properties": props, "geometry": geom})
     return bfeats, feats, palette, sheets
 

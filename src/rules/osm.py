@@ -57,7 +57,7 @@ def propose(ctx: Context, records: list) -> list[Override]:
         label = " / ".join(dict.fromkeys(i["label"] for i in items if i.get("label")))
         if kind not in ("new", "agree") or not label:
             continue
-        if kind == "agree" and tier == 1 and row.get("source") == "wikidata" and wd.get(rec["street"]) not in {i["qid"] for i in items} \
+        if kind == "agree" and (tier == 1 and row.get("source") == "wikidata" or row.get("source") == "wikidata_unconfirmed") and wd.get(rec["street"]) not in {i["qid"] for i in items} \
                 and not _same_label(row.get("entity_label"), label):
             replaced = True                # our own Wikidata name match names a different item than the OSM mappers tagged: the street-level OSM tag wins
         elif kind == "agree" and (tier == 1 or _norm_label(label) == _norm_label(row.get("entity_label"))):

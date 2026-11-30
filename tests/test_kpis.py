@@ -45,6 +45,22 @@ def test_compare_files_changes_by_kind():
     assert "named namesake" in kpis.report(new)
 
 
+def test_a_finer_type_change_shows_on_its_own():
+    def finer(street, subcategory, category="person"):
+        return {**row(street, 1, category=category), "subcategory": subcategory}
+    old = kpis.compute([finer("churchill", "military"), finer("same", "writer_poet"), finer("filled", None), finer("moved", "military")],
+                       [], with_resolver=False)
+    new = kpis.compute([finer("churchill", "politician_statesman"), finer("same", "writer_poet"), finer("filled", "scientist"),
+                        finer("moved", "plant", category="thing")], [], with_resolver=False)
+    c = kpis.compare(old, new)
+    # a new category brings a new finer type with it, so "moved" is counted once, as a category change
+    assert [k.split("|")[1] for k, _, _ in c["subcategory_changed"]] == ["churchill", "filled"]
+    assert [k.split("|")[1] for k, _, _ in c["category_changed"]] == ["moved"] and not c["namesake_replaced"] and not c["tier_better"]
+    text = kpis.report_changes(old, new, c, examples=5)
+    assert "military -> politician_statesman 1" in text and "none -> scientist 1" in text
+    assert "person.military/Jan Ban  ->  1 person.politician_statesman/Jan Ban" in text
+
+
 def test_file_round_trip_is_reproducible():
     k = kpis.compute([row("a", 1)], [], with_resolver=False)
     with tempfile.TemporaryDirectory() as d:

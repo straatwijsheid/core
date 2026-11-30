@@ -130,16 +130,19 @@ def compute(rows: list, records: list, with_resolver: bool = True, prov: dict | 
 
 def compare(old: dict, new: dict) -> dict:
     """What changed between two measurement files, street by street. A change is filed under the new answer's source, which is
-    usually (not always) what caused it. {'added': [...], 'removed': [...], change kind: [(key, old, new)]}"""
+    usually (not always) what caused it. A finer type (subcategory) change is listed only when the category stayed the same; with a
+    new category the finer type changes as a matter of course. {'added': [...], 'removed': [...], change kind: [(key, old, new)]}"""
     a, b = old["by_street"], new["by_street"]
     out = {"added": sorted(set(b) - set(a)), "removed": sorted(set(a) - set(b)), "tier_better": [], "tier_worse": [],
-           "category_changed": [], "namesake_gained": [], "namesake_lost": [], "namesake_replaced": []}
+           "category_changed": [], "subcategory_changed": [], "namesake_gained": [], "namesake_lost": [], "namesake_replaced": []}
     for k in sorted(set(a) & set(b)):
         o, n = dict(zip(FIELDS, a[k])), dict(zip(FIELDS, b[k]))
         if n["tier"] != o["tier"]:
             out["tier_better" if n["tier"] < o["tier"] else "tier_worse"].append((k, o, n))
         if n["category"] != o["category"]:
             out["category_changed"].append((k, o, n))
+        elif n["subcategory"] != o["subcategory"]:
+            out["subcategory_changed"].append((k, o, n))
         if o["label"] != n["label"]:
             out["namesake_gained" if not o["label"] else "namesake_lost" if not n["label"] else "namesake_replaced"].append((k, o, n))
     return out
@@ -194,12 +197,17 @@ def report_changes(old: dict, new: dict, changes: dict, examples: int = 0) -> st
     line("OSM: independent namesake agreement", lambda k: pct(k["osm"].get("independent_label_agree", 0), k["osm"].get("independent_labels_compared", 0)))
     line("resolver: right when it answers (category)", lambda k: pct(k["resolver"]["with_wikidata"]["accepted_category_right"], k["resolver"]["with_wikidata"]["accepted"]))
     L += ["", f"  streets added {len(changes['added']):,}, removed {len(changes['removed']):,}"]
-    for kind in ("tier_better", "tier_worse", "category_changed", "namesake_gained", "namesake_lost", "namesake_replaced"):
+    for kind in ("tier_better", "tier_worse", "category_changed", "subcategory_changed", "namesake_gained", "namesake_lost", "namesake_replaced"):
         items = changes[kind]
         by_source = collections.Counter(n["source"] for _, _, n in items)
-        L.append(f"  {kind.replace('_', ' '):18}{len(items):>7,}" + (("   by new source: " + ", ".join(f"{s} {c:,}" for s, c in by_source.most_common(5))) if items else ""))
+        L.append(f"  {kind.replace('_', ' '):20}{len(items):>7,}" + (("   by new source: " + ", ".join(f"{s} {c:,}" for s, c in by_source.most_common(5))) if items else ""))
+        finer = kind == "subcategory_changed"
+        if finer and items:                                   # which finer types moved where says more than the source does
+            moves = collections.Counter(f"{o['subcategory'] or 'none'} -> {n['subcategory'] or 'none'}" for _, o, n in items)
+            L.append("      most common: " + ", ".join(f"{m} {c:,}" for m, c in moves.most_common(5)))
         for k, o, n in random.Random(1).sample(items, min(examples, len(items))):
-            L.append(f"      {k:44} {o['tier']} {o['category']}/{o['label']}  ->  {n['tier']} {n['category']}/{n['label']}  [{n['source']}]")
+            was, now = (f"{v['category']}" + (f".{v['subcategory'] or 'none'}" if finer else "") + f"/{v['label']}" for v in (o, n))
+            L.append(f"      {k:44} {o['tier']} {was}  ->  {n['tier']} {now}  [{n['source']}]")
     return "\n".join(L)
 
 

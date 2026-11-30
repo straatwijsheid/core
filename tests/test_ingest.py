@@ -89,6 +89,15 @@ def test_corrections_checked():
     assert I.check_corrections("{nope")[0].startswith("not valid JSON")
 
 
+def test_a_correction_may_withdraw_an_answer_without_replacing_it():
+    def errors(**extra):
+        entry = {"gemeente": "G", "street": "Hefveld", "category": "unresolved", "reason": "the match does not fit", **extra}
+        return I.check_corrections(json.dumps({"corrections": [entry]}))
+    assert errors() == [] and errors(entity_label=None, subcategory=None) == []
+    for extra in ({"entity_label": "Hef"}, {"subcategory": "writer_poet"}, {"from_osm": True}):
+        assert any("withdraws" in e for e in errors(**extra)), extra
+
+
 def test_a_settled_answer_leaves_the_sheet():
     rows = [_row("Cortstraat")]
     gone = RS.render("Eindhoven", RS.candidates(rows, "GM0772"), {}, [], {"Banstraat": "Jan Ban"}, settled={"Banstraat"})

@@ -42,7 +42,7 @@ Attach the measurements to the release too (`gh release upload TAG build/output/
 | Identified streets with a named namesake | coverage |
 | OpenStreetMap agreement (category, namesake) | correctness against tags others maintain, counting only answers that did **not** come from those tags |
 | Name resolver on tagged streets, with and without Wikidata | how well a street's kind can be predicted when its own answer and tag are hidden |
-| Changes since the previous release | streets added and removed, tiers up and down, categories and namesakes changed, grouped by the new answer's source |
+| Changes since the previous release | streets added and removed, tiers up and down, categories, finer types (with the category unchanged) and namesakes changed, grouped by the new answer's source |
 
 Read the limits with the numbers: tagged streets are mostly well-known names, so the agreement figures say little about obscure streets, where most doubtful answers are. A rule change that moves tiers or namesakes should be checked on examples (`--examples`), not judged by the shares alone. Correctness is measured on a fixed, hand-checked sample instead:
 

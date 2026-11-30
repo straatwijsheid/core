@@ -44,7 +44,7 @@ Every street carries an `evidence_tier` (defined in `src/tiers.py`, shown in the
 | Tier | Meaning |
 |---|---|
 | 1 | Identified, external evidence (Wikidata or a web source) |
-| 2 | Identified from general knowledge, not verified |
+| 2 | Identified but not verified: from general knowledge, or an automatic Wikidata match that could mean someone or something else |
 | 3 | Kind known from the name (a title, a species word, a trade term...) but no individual |
 | 4 | Kind inferred from the neighbourhood's naming theme, or a weak match |
 | 5 | Not identified: where the streets have no (known) name (generic or local names, anything unresolved); [help name them](https://github.com/straatwijsheid/knowledge#know-your-neighbourhood-help-us-name-the-streets) |

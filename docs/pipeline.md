@@ -39,7 +39,7 @@ Notes per stage:
    (`src/osm_streets.py`; each street keeps its OSM type, and a `way_class` of street, path or planned). Gemeenten that are merged, renamed or have a long official name need an entry
    in `knowledge/global/gemeenten.json`. A gemeente is identified by its CBS code (`GM0855`); the first fetch adds it to `knowledge/global/gemeenten_index.json`.
    Already fetched gemeenten are skipped (`--force` refetches; `--supplement` adds streets an older fetch missed; `--list` shows what is in `raw/`).
-2. **wikidata.** Looks up each distinct street name once (the name without the road word, "straat", "laan"...) and caches the answer, so a rerun only does what is missing.
+2. **wikidata.** For the `unconfirmed_match` rule, then run `src/wikidata_candidates.py` (what else each verified name could mean; slow, about 7 seconds per name) and `src/rules/run.py --apply unconfirmed_match`. Looks up each distinct street name once (the name without the road word, "straat", "laan"...) and caches the answer, so a rerun only does what is missing.
 3. **reconcile.** A confident Wikidata match is trusted; a weak one gives way to a strongly themed buurt; the override layers are applied on top. It is a pure function of its inputs and is cheap, so it is run
    again whenever something it reads changes.
 4. **themes.** A buurt's theme is what its classified streets mostly are. Hand-written themes (the first 394) are never touched; `--rebuild` re-derives all derived ones.

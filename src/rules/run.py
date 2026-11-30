@@ -23,7 +23,7 @@ import config  # noqa: E402
 import gemeenten  # noqa: E402
 import overrides  # noqa: E402
 
-from rules import audits, corrections, directional, labels, osm, place_review, species, surnames, vocabulary    # noqa: E402
+from rules import audits, corrections, directional, labels, osm, place_review, species, surnames, unconfirmed, vocabulary    # noqa: E402
 from rules.base import Context, Override                                               # noqa: E402
 from tiers import evidence_tier                                                               # noqa: E402
 
@@ -98,6 +98,7 @@ RULES = {
     "person_consensus": (audits.person_consensus, "unidentified person streets take the kind of person the buurt supports"),
     "theme_forced_name_fit": (audits.theme_forced, "labels forced by a buurt theme need support from the name itself"),
     "wikidata_place_review": (place_review.review, "accepted Wikidata place matches that are not places, or have a misleading description"),
+    "unconfirmed_match": (unconfirmed.propose, "automatic Wikidata matches that another match could replace and nothing supports -> same name, unconfirmed (tier 2)"),
 }
 
 
@@ -164,7 +165,7 @@ def main(argv=None):
         layer = {}
         for o in proposals:
             cur = ctx.rows.get(o.key)
-            if cur is not None and not a.force and evidence_tier(cur) == 1 and n not in ("wikidata_place_review", "corrections", "osm_etymology"):
+            if cur is not None and not a.force and evidence_tier(cur) == 1 and n not in ("wikidata_place_review", "unconfirmed_match", "corrections", "osm_etymology"):
                 continue
             layer[o.key] = o.record()
         change = overrides.diff(overrides.load_layer(n), list(layer.values()))

@@ -15,10 +15,10 @@ inherits a kind from its buurt's theme is grey, even though its category is know
 
 **Buurt themes.** Neighbourhood polygons are tinted with their naming theme's colour and carry the theme as a tooltip. A buurt with no theme is an outline only; a tooltip says whether it was analysed and had no named streets, or has not been analysed yet. Clicking a buurt of a gemeente that is not shown adds that gemeente to the selection and loads its streets, without moving the view; the tooltip says so. That click only loads: once the gemeente is shown, clicking a themed buurt opens its popup.
 
-**Tooltips and popups.** Hovering a street shows a short answer to "what is this named after, and how sure are we": the namesake and its description (shortened if long), category and subcategory, a confidence label (high, medium, low), the basis
+**Tooltips and popups.** Hovering a street shows a short answer to "what is this named after, and how sure are we": the namesake and its description (shortened if long), category and subcategory, a confidence label (high, medium, low; not shown for an unconfirmed match), the basis
 (Wikidata match, OpenStreetMap etymology tag, inferred from the neighbourhood theme...), and the evidence tier. Clicking opens the full text, including the `[source]` link where there is one. Tooltips are capped in width and wrap; they never include links, since a tooltip vanishes when the pointer moves.
 
-**Help name it.** For a street at tier 3 to 5, the click popup invites the reader to contribute. If the gemeente's review sheet asks about the street, the link goes to that sheet, anchored to the street's buurt (or section); the map reads the published `REVIEW.md` when it is built, so a link never points at a street that is not there. Other tier 3 to 5 streets link to the general call to contribute in the knowledge repository.
+**Help name it.** For a street at tier 3 to 5, and for an unconfirmed automatic match (where it asks "Is this right?"), the click popup invites the reader to contribute. If the gemeente's review sheet asks about the street, the link goes to that sheet, anchored to the street's buurt (or section); the map reads the published `REVIEW.md` when it is built, so a link never points at a street that is not there. Other tier 3 to 5 streets link to the general call to contribute in the knowledge repository.
 
 **Evidence tiers** (1 identified with external evidence ... 5 not identified) are shown in each street's tooltip and explained in the legend. They are defined in `src/tiers.py`.
 

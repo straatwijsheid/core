@@ -6,7 +6,8 @@ Lower numbers are stronger evidence; refinement work should only ever move stree
 in number (toward 1), never silently replace a stronger label with a weaker one.
 
   1  Identified, external evidence   a specific namesake backed by Wikidata, OpenStreetMap's etymology tags or a web source
-  2  Identified, from knowledge      a specific namesake from general knowledge, not verified
+  2  Identified, unverified          a specific namesake from general knowledge, or an automatic Wikidata match that nothing
+                                     supports over other possible matches (source `wikidata_unconfirmed`, rules/unconfirmed.py)
   3  Kind known from the name        no individual, but the name itself shows the kind
                                      (a title/first-name pattern, a species word, a trade term,
                                      a Wikidata "family name" match, an institution word)
@@ -18,7 +19,7 @@ in number (toward 1), never silently replace a stronger label with a weaker one.
 
 TIER_NAMES = {
     1: "Identified (external evidence)",
-    2: "Identified (from knowledge, unverified)",
+    2: "Identified (unverified)",
     3: "Kind known from the name",
     4: "Kind inferred from neighbourhood theme or weak match",
     5: "Not identified",

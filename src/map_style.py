@@ -83,6 +83,7 @@ def subgroup_color(category: str, subcategory) -> tuple[str, str]:
 
 SOURCE_LABELS = {
     "wikidata": "Wikidata match",
+    "wikidata_unconfirmed": "automatic Wikidata match, unconfirmed (the name could also mean someone or something else)",
     "wikidata_surname_only": "Wikidata (surname only, individual not identified)",
     "buurt_theme_override": "inferred from neighborhood theme (overrode a weaker individual match)",
     "buurt_theme_fallback": "inferred from neighborhood theme (no individual match found)",
@@ -99,4 +100,4 @@ SOURCE_LABELS = {
 
 
 # reconcile only keeps a plausible person for title_heuristic rows
-TRUSTED_ENTITY_SOURCES = {"wikidata", "wikidata_surname_only", "web_search", "osm_etymology", "claude_knowledge", "title_heuristic"}
+TRUSTED_ENTITY_SOURCES = {"wikidata", "wikidata_unconfirmed", "wikidata_surname_only", "web_search", "osm_etymology", "claude_knowledge", "title_heuristic"}

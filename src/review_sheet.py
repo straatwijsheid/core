@@ -8,8 +8,8 @@
 
 The sheet is Dutch first, English beside it (bilingual headers). Sections: streets read as a person with no namesake (per buurt), further
 checks, place readings and surname readings that the switched-off rules would change (`wikidata_place_review`, `bare_surname`), streets
-whose name we have only inferred (tier 4 with a namesake: the map names it, but nothing confirms it), and streets whose kind rests on the
-buurt's theme alone. A street is asked about once, in the first section that claims it.
+whose name we have only inferred (tier 4 with a namesake: the map names it, but nothing confirms it), unconfirmed automatic matches
+(rules/unconfirmed.py), and streets whose kind rests on the buurt's theme alone. A street is asked about once, in the first section that claims it.
 
 The sheet is the contributor's form: they type into the "Your answer" column (free text, easy in the GitHub editor), e.g.
 `Jan Ban, organist` or `wrong: not a composer street`. Regenerating keeps every answer already in the file: it is read back from
@@ -51,6 +51,10 @@ S_SURNAMES = ("Achternaam of gewoon woord? (Surname or ordinary word?)",
 S_INFERRED = ("Naam afgeleid, graag bevestigen (Name inferred: please confirm)",
               "Hier noemt de kaart een naamgever die we alleen hebben afgeleid, bijvoorbeeld uit de straten eromheen of een onzekere overeenkomst. "
               "Klopt dat? *The map names a namesake here that we have only inferred, for example from the surrounding streets or an uncertain match. Is it right?*\n")
+S_UNCONFIRMED = ("Automatisch gekoppeld, klopt het? (Matched automatically: is it right?)",
+                 "Deze naam is automatisch aan Wikidata gekoppeld. De naam kan ook iemand of iets anders betekenen, en niets bevestigt de keuze. "
+                 "Vaak klopt het, maar niet altijd. *These names were matched to Wikidata automatically. The name could also mean someone or something "
+                 "else and nothing confirms the choice. Often right, not always. Answer `ja`, or say who or what it is.*\n")
 S_THEME = ("Gelezen via het buurtthema (Read from the buurt's theme only)",
            "Het soort naamgever volgt hier alleen uit het thema van de buurt, niet uit de naam zelf. Klopt het? "
            "*The kind here follows from the buurt's theme alone, not from the name itself. Is it right?*\n")
@@ -121,6 +125,11 @@ def inferred_names(rows: list[dict], code: str) -> list[dict]:
                    and r["category"] in ("person", "place", "thing")), key=lambda r: r["street"])
 
 
+def unconfirmed_names(rows: list[dict], code: str) -> list[dict]:
+    """Streets whose namesake is an automatic Wikidata match that nothing supports (rules/unconfirmed.py)."""
+    return sorted((r for r in rows if r["gemeente_code"] == code and r["source"] == "wikidata_unconfirmed" and r.get("entity_label")), key=lambda r: r["street"])
+
+
 def anchor(heading: str, seen: dict | None = None) -> str:
     """The id GitHub gives a heading: lower case, punctuation removed, spaces to hyphens; a repeat gets -1, -2..."""
     a = re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
@@ -168,10 +177,11 @@ def table(header: list[str], rows: list[list]) -> list[str]:
 
 
 def render(name: str, by: dict[str, list[dict]], notes: dict, extra: list[dict], answers: dict[str, str],
-           held: dict[str, list[tuple]] | None = None, themed: list[dict] | None = None, settled: set[str] = frozenset(), inferred: list[dict] | None = None) -> str:
+           held: dict[str, list[tuple]] | None = None, themed: list[dict] | None = None, settled: set[str] = frozenset(), inferred: list[dict] | None = None,
+           unconfirmed: list[dict] | None = None) -> str:
     """The sheet text. `notes`: street -> our note; `extra`: further checks ({street, buurt, question}); `answers`: street -> answer to keep;
     `held`: {"places": [...], "surnames": [...]} of (street, now, proposal, note); `themed`: streets read from the buurt theme only;
-    `inferred`: streets whose namesake is only inferred.
+    `inferred`: streets whose namesake is only inferred; `unconfirmed`: streets with an unconfirmed automatic match.
     A street appears once: in the first section that asks about it. `settled`: streets that already have a correction; an answer for one of those
     that is no longer asked about is dropped instead of being kept in the last section."""
     used: set[str] = set()      # streets whose answer has a place in this sheet
@@ -217,6 +227,13 @@ def render(name: str, by: dict[str, list[dict]], notes: dict, extra: list[dict],
         out.extend(table(["Straat (Street)", "Buurt", "Wij lezen het als (We read it as)", ANSWER], [
             f"| {cell(r['street'])} | {cell(r['buurt']) if isinstance(r['buurt'], str) else ''} | {cell(kind(r))} |{tail(answer(r['street']))}" for r in inferred]))
         out.append("")
+    unconfirmed = [r for r in (unconfirmed or []) if r["street"] not in asked]
+    asked |= {r["street"] for r in unconfirmed}
+    if unconfirmed:
+        heading(S_UNCONFIRMED)
+        out.extend(table(["Straat (Street)", "Buurt", "Wij lezen het als (We read it as)", ANSWER], [
+            f"| {cell(r['street'])} | {cell(r['buurt']) if isinstance(r['buurt'], str) else ''} | {cell(kind(r))} |{tail(answer(r['street']))}" for r in unconfirmed]))
+        out.append("")
     themed = [r for r in (themed or []) if r["street"] not in asked]
     if themed:
         heading(S_THEME)
@@ -252,7 +269,7 @@ def build(code: str, rows: list[dict], existing: str = "", held: dict | None = N
     n = knowledge.read_json(knowledge.gemeente_dir(code) / "review_notes.json", {})
     corrected = {c["street"] for c in knowledge.read_json(knowledge.gemeente_dir(code) / "corrections.json", {}).get("corrections", [])}
     return render(gem.name_of(code), candidates(rows, code), n.get("notes", {}), n.get("extra", []), parse_answers(existing),
-                  (held or {}).get(code), theme_read(rows, code), corrected, inferred_names(rows, code))
+                  (held or {}).get(code), theme_read(rows, code), corrected, inferred_names(rows, code), unconfirmed_names(rows, code))
 
 
 ROW_FIELDS = ("gemeente_code", "street", "buurt", "category", "subcategory", "entity_label", "evidence_tier", "source", "buurt_theme")

@@ -68,6 +68,19 @@ def test_sections_and_each_street_once():
     assert "Uw antwoord (Your answer)" in text and "Welkom!" in text
 
 
+def test_an_unconfirmed_match_is_asked_about_once():
+    marked = dict(_row("Beatrixstraat", tier=2, label="Beatrix"), source="wikidata_unconfirmed")
+    rows = [marked, dict(_row("Bachstraat", tier=1, label="Bach"), source="wikidata"), _row("Banstraat")]
+    assert [r["street"] for r in R.unconfirmed_names(rows, "GM1")] == ["Beatrixstraat"] and R.unconfirmed_names(rows, "GM2") == []
+
+    def sheet(answers):
+        return R.render("G", R.candidates(rows, "GM1"), {}, [], answers, unconfirmed=R.unconfirmed_names(rows, "GM1"))
+    text = sheet({"Beatrixstraat": "ja"})
+    assert f"## {R.S_UNCONFIRMED[0]}" in text and text.count("| Beatrixstraat |") == 1 and "| Bachstraat |" not in text
+    assert R.parse_answers(text) == {"Beatrixstraat": "ja"} and sheet(R.parse_answers(text)) == text
+    assert R.placements(text)["Beatrixstraat"] == R.anchor(R.S_UNCONFIRMED[0])
+
+
 def test_an_inferred_name_is_still_asked_about():
     inferred = dict(_row("Huygenstraat", tier=4, label="Constantijn Huygens", sub="writer_poet"), source="claude_knowledge")
     rows = [inferred, _row("Bachstraat", tier=2, label="Bach"), _row("Oranjestraat", tier=3, label="House of Orange"), _row("Banstraat", tier=4),

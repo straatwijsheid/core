@@ -33,6 +33,7 @@ GUESS = re.compile(r"^\s*(probably|likely|maybe|perhaps|waarschijnlijk|misschien
 URL = re.compile(r"https?://[^\s<>)\]]+")
 GENERIC = {"specific", "unspecified_individual", "other", "person", None, ""}
 CATEGORIES = ("person", "place", "thing")
+WITHDRAWN = "unresolved"      # a correction may also say that the present answer is wrong and nothing is known instead
 
 
 @dataclass
@@ -175,8 +176,10 @@ def check_corrections(text: str) -> list[str]:
         for field in ("gemeente", "street", "category", "reason"):
             if not e.get(field):
                 errors.append(f"{who}: missing {field}")
-        if e.get("category") and e["category"] not in CATEGORIES:
-            errors.append(f"{who}: category must be one of {', '.join(CATEGORIES)}")
+        if e.get("category") and e["category"] not in (*CATEGORIES, WITHDRAWN):
+            errors.append(f"{who}: category must be one of {', '.join((*CATEGORIES, WITHDRAWN))}")
+        if e.get("category") == WITHDRAWN and (e.get("entity_label") or e.get("subcategory") or e.get("from_osm")):
+            errors.append(f"{who}: an '{WITHDRAWN}' correction withdraws a wrong answer, so it cannot have a name, a subcategory or from_osm")
         c = e.get("confidence")
         if c is not None and not (isinstance(c, (int, float)) and 0 <= c <= 1):
             errors.append(f"{who}: confidence must be between 0 and 1")

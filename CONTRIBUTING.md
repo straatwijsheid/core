@@ -104,7 +104,7 @@ When a rule proposes something wrong, do not hand-edit its layer (the next `--ap
 "vocabulary": {"Valkhof": "probably a place name rather than a falcon"}
 ```
 
-`--check RULE` shows what a rule proposes now; `--apply RULE` regenerates its layer and prints how the layer changed. Review a `--check` before an `--apply`.
+`--check RULE` shows what a rule proposes now; `--apply RULE` regenerates its layer and prints how the layer changed. Review a `--check` before an `--apply`. `--apply` refuses to write when the net effect would make a street's tier worse or change its answer; read the list it prints, and only if every change is intended repeat with `--accept-effects` (see `src/rules/README.md`).
 
 ## Add or change a rule
 

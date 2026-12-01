@@ -5,10 +5,14 @@
   python src/rules/run.py --apply RULE [...]     regenerate those rules' layers (knowledge/gemeenten/<province>/<gemeente>/overrides/<rule>.json) and nothing else
   python src/rules/run.py --apply --cascade RULE regenerate RULE and every enabled rule above it, in precedence order
                                                  (then `pipeline.py rebuild`, or reconcile / analyze / build_map / export_csv)
+  python src/rules/run.py --apply RULE --accept-effects   also write layers that would make answers worse or different (read the list first)
 
 With no rule named, every enabled rule runs (knowledge/global/rules_status.json lists the disabled ones). A rule computes its proposals from
 the hand classifications plus the layers *below* it, never from its own previous layer, so re-applying is repeatable; the printed diff says
-what a regeneration changed in its layer. Apply never replaces a tier-1 street (a verified identification) unless --force is given."""
+what a regeneration changed in its layer. Apply never replaces a tier-1 street (a verified identification) unless --force is given.
+
+Every run also works out, in memory, how the final data would change (rules/effects.py). --apply writes nothing, for any of the named layers,
+when a street's tier would get worse or its answer would change at the same tier, unless --accept-effects is given (straatwijsheid#83)."""
 from __future__ import annotations
 
 import argparse
@@ -23,7 +27,7 @@ import config  # noqa: E402
 import gemeenten  # noqa: E402
 import overrides  # noqa: E402
 
-from rules import audits, corrections, directional, hamlets, labels, osm, place_review, species, surnames, unconfirmed, vocabulary    # noqa: E402
+from rules import audits, corrections, directional, effects, hamlets, labels, osm, place_review, species, surnames, unconfirmed, vocabulary    # noqa: E402
 from rules.base import Context, Override                                               # noqa: E402
 from tiers import evidence_tier                                                               # noqa: E402
 
@@ -130,6 +134,7 @@ def main(argv=None):
     ap.add_argument("--apply", action="store_true", help="regenerate each named rule's override layer (and nothing else)")
     ap.add_argument("--cascade", action="store_true", help="with --apply: also regenerate every enabled rule above the named ones, in order (layers above a rule were computed seeing its old output)")
     ap.add_argument("--force", action="store_true", help="allow replacing tier-1 (externally verified) streets")
+    ap.add_argument("--accept-effects", action="store_true", help="with --apply: write even if streets would get a worse tier or a different answer at the same tier")
     ap.add_argument("rules", nargs="*")
     a = ap.parse_args(argv)
     import schema
@@ -148,11 +153,17 @@ def main(argv=None):
         first = PRECEDENCE.index(names[0])
         names = order(set(names) | {n for n in PRECEDENCE[first:] if n in RULES and n not in off})
     import reconcile
+    pending = {}                       # --apply: the layers computed so far; they are written only when all of them pass the guard
+    before = None                      # the final data as it stands now (with `pending` when applying)
+    start = None                       # the final data on disk: the guard judges the net result against it
     for n in names:
         # what this rule sees: hand classifications and every rule layer *below* it, never its own layer or anything above
         # (a rule's proposals must not depend on its previous output, or regenerating would lose it)
-        ctx = Context.load(final=reconcile.compute_final(upto=n))
-        proposals = RULES[n][0](ctx)
+        with overrides.pending(pending):
+            ctx = Context.load(final=reconcile.compute_final(upto=n))
+            proposals = RULES[n][0](ctx)
+            if before is None:
+                before = start = reconcile.compute_final()
         excluded = json.loads(EXCLUSIONS.read_text()).get(n, {}) if EXCLUSIONS.exists() else {}
         if excluded:
             dropped = [o for o in proposals if o.street in excluded]
@@ -169,12 +180,29 @@ def main(argv=None):
             if cur is not None and not a.force and evidence_tier(cur) == 1 and n not in ("wikidata_place_review", "unconfirmed_match", "hamlet_names", "corrections", "osm_etymology"):
                 continue
             layer[o.key] = o.record()
-        change = overrides.diff(overrides.load_layer(n), list(layer.values()))
+        new = list(layer.values())
+        change = overrides.diff(overrides.load_layer(n, disk=True), new)
         print(f"  layer {n}: {len(layer)} entries; against the layer on disk: {change['added']} added, {change['removed']} removed, {change['changed']} changed, {change['unchanged']} unchanged")
+        with overrides.pending({**pending, n: new}):
+            after = reconcile.compute_final()
+        effect = effects.compare(before, after)
+        print(effect.line())
         if a.apply:
-            overrides.write_layer(n, list(layer.values()))
-            print(f"  wrote {len(overrides.layer_files(n))} files {n}.json under {config.rel(config.KNOWLEDGE / 'gemeenten')}")
+            pending[n] = new
+            before = after             # the next layer is judged against the data as it will be after this one
     if a.apply:
+        net = effects.compare(start, before)
+        if len(pending) > 1:
+            print(f"\nNet effect of all {len(pending)} layers together:\n{net.line()}")
+        if net.risky and not a.accept_effects:
+            print(f"\nNOTHING WAS WRITTEN. Applying would make answers worse or different, not only better: {net.changed} changed, {net.worse} worse tier ({net.lost} lose their name).")
+            for kind, gemeente, street, was, now in net.examples:
+                print(f"  {kind:8}{gemeente[:12]:13}{street:28} {was}  ->  {now}")
+            print("Read the list (a few streets of each kind are shown; `--check RULE` shows each layer's counts). If every change is intended, run the same command with --accept-effects.")
+            return 1
+        for n, new in pending.items():
+            overrides.write_layer(n, new)
+            print(f"  wrote {len(overrides.layer_files(n))} files {n}.json under {config.rel(config.KNOWLEDGE / 'gemeenten')}")
         print("\nnow re-run reconcile.py, analyze.py, build_map.py, export_csv.py (or `pipeline.py rebuild`)")
     return 0
 

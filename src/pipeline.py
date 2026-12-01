@@ -59,11 +59,11 @@ def stage_osm():
     run(SRC / "osm_etymology.py", "--build")
 
 
-def stage_rules(apply=()):
+def stage_rules(apply=(), accept_effects=False):
     """Check what every enabled rule proposes, or regenerate the named rules' override layers. Regenerating all layers at once would change
     thousands of historical, partly reviewed entries (see issue #24: layer audit), so applying always names the rules."""
     if apply:
-        run(SRC / "rules" / "run.py", "--apply", *apply)
+        run(SRC / "rules" / "run.py", "--apply", *apply, *(["--accept-effects"] if accept_effects else []))
         run(SRC / "reconcile.py")
     else:
         run(SRC / "rules" / "run.py", "--check")
@@ -129,6 +129,7 @@ def main(argv=None):
     ap.add_argument("--refresh-osm", action="store_true", help="re-fetch the OSM etymology tags (Noord-Brabant-wide)")
     ap.add_argument("--apply-rules", nargs="+", metavar="RULE", help="regenerate these rules' override layers instead of only checking (name them; see rules/run.py --list)")
     ap.add_argument("--no-clone", action="store_true", help="bootstrap: do not clone the knowledge repository, only check it is there")
+    ap.add_argument("--accept-effects", action="store_true", help="with --apply-rules: write layers even if streets would get a worse tier or a different answer (rules/run.py lists them first)")
     ap.add_argument("--themes", action="store_true", help="rebuild: also derive missing buurt themes")
     a = ap.parse_args(argv)
     if a.command == "bootstrap":
@@ -148,7 +149,7 @@ def main(argv=None):
     if a.refresh_osm:
         stage_osm()
     if a.command == "add" or a.apply_rules:
-        stage_rules(apply=a.apply_rules or ())
+        stage_rules(apply=a.apply_rules or (), accept_effects=a.accept_effects)
     stage_outputs()
 
 

@@ -69,9 +69,14 @@ A rule that is disabled (`knowledge/global/rules_status.json`, with the date and
   `now category/subcategory/label -> proposed`.
 - **layer ... against the layer on disk**: what `--apply` would do to the stored file: entries added, removed, changed, unchanged. A rule is not required to be a fixed point of the data (later rules supersede earlier ones),
   but this line makes drift visible.
+- **effect on the map**: how the final data would change if this layer were replaced (in memory; nothing is written): streets with a *better tier*, *changed* (same tier, different category, subcategory or name) and *worse tier* (of which some lose their name).
 
 **Review a `--check` before an `--apply`.** Read the examples, especially the "would change" ones, and the removed entries. `--apply` never replaces a tier-1 street unless `--force` is given (except for the three rules whose job
 is to correct or verify: `wikidata_place_review`, `corrections`, `osm_etymology`). Apply by naming the rules: regenerating every layer at once would rewrite thousands of historical entries.
+
+**The guard.** `--apply` writes nothing, for any of the layers named, if the net effect on the map includes a street whose tier gets worse or whose answer changes at the same tier; it prints the counts and a few of each kind and exits with an error. Only a better tier passes
+without review. Once you have read the list and every change is intended, repeat the command with `--accept-effects` (`pipeline.py --apply-rules ... --accept-effects` passes it on). Several layers are judged together, so a street that one layer worsens and a later one repairs does not count.
+Many older layers are refused today because they no longer reproduce (straatwijsheid#83); `unconfirmed_match`, `hamlet_names` and `corrections` pass when nothing has changed.
 
 ## Add an exclusion
 

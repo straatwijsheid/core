@@ -56,7 +56,7 @@ Notes per stage:
 - **After `--apply RULE`, run reconcile again** (and then the outputs). Layers are read by reconcile; the map and CSVs only change after it.
 - **Wikidata before reconcile.** Reconcile only classifies names that are in the Wikidata cache, so a street not looked up yet is missing from `streets_final.json` and shows as not yet analysed on the map; `pipeline.py status` shows how many names are still to do.
 - **Knowledge first.** A change to anything under `knowledge/` (lists, corrections, exclusions) takes effect only through the rules (`--apply`) and reconcile; `pipeline.py rebuild` runs the reconcile and outputs, not `--apply`.
-- **Rules are applied by name.** Regenerating every layer at once would change thousands of reviewed entries, so `--apply-rules RULE ...` always names the rules (see #24).
+- **Rules are applied by name.** Regenerating every layer at once would change thousands of reviewed entries, so `--apply-rules RULE ...` always names the rules (see #24). Applying also refuses to write when a street would get a worse tier or a different answer; `--accept-effects` overrides it after you have read the list (#83).
 
 ## Network practicalities
 

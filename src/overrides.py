@@ -15,6 +15,7 @@ a later layer wins on the same street, and each layer can be regenerated alone:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 from pathlib import Path
 
@@ -46,8 +47,26 @@ def layer_files(name: str) -> list[Path]:
     return [p for d in knowledge.shard_dirs() if (p := d / "overrides" / f"{name}.json").exists()]
 
 
-def load_layer(name: str) -> list[dict]:
-    """The entries of a layer, each with the `gemeente_code` of the shard it was read from (the key; the stored `gemeente` name is for display)."""
+_PENDING: dict[str, list[dict]] = {}
+
+
+@contextlib.contextmanager
+def pending(layers: dict[str, list[dict]]):
+    """Read these layers from memory instead of from disk (entries carry their `gemeente_code`), for what-if runs. Nothing is written."""
+    saved = dict(_PENDING)
+    _PENDING.update(layers)
+    try:
+        yield
+    finally:
+        _PENDING.clear()
+        _PENDING.update(saved)
+
+
+def load_layer(name: str, disk: bool = False) -> list[dict]:
+    """The entries of a layer, each with the `gemeente_code` of the shard it was read from (the key; the stored `gemeente` name is for display).
+    A layer given to `pending()` is returned from memory, unless `disk=True`."""
+    if name in _PENDING and not disk:
+        return [dict(o) for o in _PENDING[name]]
     out = []
     for p in layer_files(name):
         code = knowledge.code_of_shard(p.parent.parent)

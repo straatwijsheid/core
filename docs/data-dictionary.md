@@ -269,7 +269,7 @@ How a classification was reached, in `streets_final.json` and the override layer
 | `claude_knowledge` | A classification from general knowledge: the first-wave hand and language-model classifications, and the rules' own output (tier 2 when it names a specific namesake, tier 3 or 4 for kinds). |
 | `web_search` | Individually researched with a web source (tier 1). |
 | `osm_etymology` | OpenStreetMap's `name:etymology:wikidata` (or the street's own Wikidata item) names the namesake (tier 1). |
-| `osm_place` | Named like a hamlet, neighbourhood, stream, lake or park within 1 km (OpenStreetMap): a local name; the feature shows the place exists, not that the street is named for it. |
+| `osm_place` | Named like a hamlet, neighbourhood, stream, lake or park within 1 km (OpenStreetMap): a local name; the feature shows the place exists, not that the street is named for it. For a hamlet this reading also replaces other readings of the name. |
 
 ### evidence tier
 
@@ -315,8 +315,9 @@ Layers are applied in this order; a later one wins on the same street. `legacy_h
 | 12 | `unconfirmed_match` | automatic Wikidata matches that another match could replace and nothing supports -> same name, unconfirmed (tier 2) |
 | 13 | `name_resolver` | name-level resolver: kinds (and backed names) for streets at tiers 3-5, reviewed-safe changes only |
 | 14 | `osm_places` | street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2 |
-| 15 | `osm_etymology` | OpenStreetMap name:etymology(:wikidata) -> the namesake, tier 1 (conflicts with our tier 1-2 are left alone) |
-| 16 | `corrections` | reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json |
+| 15 | `hamlet_names` | street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings |
+| 16 | `osm_etymology` | OpenStreetMap name:etymology(:wikidata) -> the namesake, tier 1 (conflicts with our tier 1-2 are left alone) |
+| 17 | `corrections` | reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json |
 
 ## Knowledge files
 

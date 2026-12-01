@@ -146,7 +146,7 @@ SOURCES = {
     "claude_knowledge": "A classification from general knowledge: the first-wave hand and language-model classifications, and the rules' own output (tier 2 when it names a specific namesake, tier 3 or 4 for kinds).",
     "web_search": "Individually researched with a web source (tier 1).",
     "osm_etymology": "OpenStreetMap's `name:etymology:wikidata` (or the street's own Wikidata item) names the namesake (tier 1).",
-    "osm_place": "Named like a hamlet, neighbourhood, stream, lake or park within 1 km (OpenStreetMap): a local name; the feature shows the place exists, not that the street is named for it.",
+    "osm_place": "Named like a hamlet, neighbourhood, stream, lake or park within 1 km (OpenStreetMap): a local name; the feature shows the place exists, not that the street is named for it. For a hamlet this reading also replaces other readings of the name.",
 }
 
 CONFIDENCE = ("`confidence` is the score of whatever produced the classification (a Wikidata match score, the theme's confidence discounted by 0.9 or 0.8 for theme-based labels, a fixed value for rules and hand-made entries). "

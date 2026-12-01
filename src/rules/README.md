@@ -20,14 +20,14 @@ After `--apply`, run reconcile, analyze, build_map and export_csv (`pipeline.py 
 A street's final classification is built up in layers. `reconcile.py` computes the base (Wikidata plus buurt theme), then the layers are applied in the order of `PRECEDENCE` in `src/overrides.py`; **a later layer wins on the same street**.
 
 1. `legacy_hand`: the first-wave hand and LLM classifications (about 29k). Frozen and irreplaceable; no rule regenerates it.
-2. the rule layers, in this order: `vocabulary`, `titles`, `directional_road`, `species`, `label_cleanup`, `bare_surname`, `same_name_harmonise`, `person_consensus`, `theme_forced_name_fit`, `wikidata_place_review`, `name_resolver`, `osm_places`, `osm_etymology`
+2. the rule layers, in this order: `vocabulary`, `titles`, `directional_road`, `species`, `label_cleanup`, `bare_surname`, `same_name_harmonise`, `person_consensus`, `theme_forced_name_fit`, `wikidata_place_review`, `unconfirmed_match`, `name_resolver`, `osm_places`, `hamlet_names`, `osm_etymology`
 3. `corrections`: reviewed street-level decisions. Last, so it overrides everything.
 
 The order is dependency order: a rule that refines another rule's output comes after it (`species` turns the generic "Plant" description that `vocabulary` and the hand lists left into the actual species; the audits check what the classifiers produced;
 the resolver and the OpenStreetMap rules work on what is still unresolved, or verify it).
 
 A rule computes its proposals from the hand classifications plus the layers *below* its own, never from its own previous layer or anything above it
-(`unconfirmed_match` is the exception: it looks at every layer but its own, because a correction anywhere can support an answer). That is what makes re-applying repeatable and keeps a layer from depending on its own old output.
+(`unconfirmed_match` is the exception: it looks at every layer but its own and `hamlet_names`, because a correction anywhere can support an answer). That is what makes re-applying repeatable and keeps a layer from depending on its own old output.
 
 ## The rules
 
@@ -43,9 +43,10 @@ A rule computes its proposals from the hand classifications plus the layers *bel
 | `person_consensus` | `audits.py` | the buurt's subthemes | unidentified person streets take the kind of person the buurt supports |
 | `theme_forced_name_fit` | `audits.py` | the street name, common words | a label whose only basis is the buurt theme must also be backed by the name (a species word, a title, a place); otherwise it becomes an ordinary compound word or a person by first-name pattern |
 | `wikidata_place_review` | `place_review.py` | `global/place_match_corrections.json` (`not_a_place`, `named_places`) | **disabled.** accepted Wikidata place matches that are wrong (Brugstraat is not Bruges) are repaired; obscure places abroad get a generic description |
-| `unconfirmed_match` | `unconfirmed.py` | `build/enriched/wikidata_candidates.jsonl` (`src/wikidata_candidates.py`), OSM etymology, the surrounding streets | a verified Wikidata match that another item could replace, with nothing supporting the choice, keeps its name but becomes unconfirmed (tier 2). Judged against every other layer, so re-apply it after changing corrections or the OpenStreetMap layer |
+| `unconfirmed_match` | `unconfirmed.py` | `build/enriched/wikidata_candidates.jsonl` (`src/wikidata_candidates.py`), OSM etymology, the surrounding streets | a verified Wikidata match that another item could replace, with nothing supporting the choice, keeps its name but becomes unconfirmed (tier 2). Judged against every other layer except `hamlet_names`, so re-apply it after changing corrections or the OpenStreetMap layer |
 | `name_resolver` | `src/names/` | the name-level candidate table (Wikidata, our knowledge, already classified streets, OSM) | for streets at tiers 3 to 5, choose among the name's candidate readings using the street's buurt and wijk; reviewed-safe changes only |
 | `osm_places` | `osm_places.py` | `build/raw/osm_places.json` (`src/osm_places.py --fetch`) | a street named like a hamlet, neighbourhood, stream, lake or park within 1 km is a local name (or river, lake); tier 2, since a feature nearby shows the place exists, not that the street is named for it |
+| `hamlet_names` | `hamlets.py` | `build/raw/osm_places.json`, street geometry | a street whose name is a hamlet's (buurtschap), alone or followed by a road word, within 1 km of the road is that hamlet: place / local name, tier 2, one wording for all. Unlike `osm_places` it also replaces other readings of the name (a bird, a distant place, an automatic match); that includes tier-1 Wikidata matches (a same-named village elsewhere); only OSM etymology tags and corrections win over it. A reading, not a documented naming |
 | `osm_etymology` | `osm.py` | `build/enriched/osm_etymology.json` (`src/osm_etymology.py`) | OpenStreetMap `name:etymology:wikidata` names the namesake, tier 1; only non-conflicting proposals (see the method) |
 | `corrections` | `corrections.py` | `knowledge/gemeenten/<province>/<gemeente>/corrections.json` | reviewed decisions, each with a reason; `from_osm: true` takes the namesake from the street's OSM etymology and keeps the kind given |
 

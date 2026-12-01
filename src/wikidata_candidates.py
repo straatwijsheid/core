@@ -68,7 +68,7 @@ def entities(qids: list[str]) -> dict[str, dict]:
 
 def missing() -> list[str]:
     import reconcile
-    rows = reconcile.compute_final(exclude=(unconfirmed.RULE,))
+    rows = reconcile.compute_final(exclude=unconfirmed.NOT_JUDGED)
     have = unconfirmed.load_candidates() if unconfirmed.CANDIDATES.exists() else {}
     return sorted({W.core_name(r["street"]) for r in unconfirmed.verified(rows)} - set(have))
 

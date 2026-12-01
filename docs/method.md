@@ -44,7 +44,8 @@ The first-pass logic is in `src/reconcile.py`; everything after it is an overrid
 7. **Unconfirmed automatic matches.** A Wikidata match stops counting as external evidence when another item could just as well be meant and nothing supports the choice: no OpenStreetMap tag or reviewed answer for the name points to the same item,
    the surrounding streets do not fit it better, and it is not far better known than the others. The name stays, as tier 2 (`wikidata_unconfirmed`), and the review sheet asks about it. This is a signal, not a verdict: in a test on OpenStreetMap-tagged streets
    not seen while the rule was written (216 streets), 55% of marked answers disagreed with the tag (95% range 37-73%) against 15% of unmarked ones, and the rule caught 39% of the wrong answers. So a marked answer is often right, and an unmarked one can still be wrong.
-8. **Reviewed corrections** are last and strongest. A person who looked at the street decides, and gives a reason.
+8. **Streets with a hamlet's name.** A street that carries the name of a hamlet (buurtschap) mapped within 1 km, alone or with a road word such as *-weg*, is read as named after that hamlet (tier 2). This replaces other readings of the name, such as a bird or a distant place with the same name. It rests on a common pattern, not on a record of the naming: which of the two was named first is not known. That includes an automatic Wikidata match, which can be a village of the same name far away. Only a street's own OpenStreetMap etymology tag and a reviewed correction take priority.
+9. **Reviewed corrections** are last and strongest. A person who looked at the street decides, and gives a reason.
 
 ## Principles
 

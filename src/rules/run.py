@@ -23,7 +23,7 @@ import config  # noqa: E402
 import gemeenten  # noqa: E402
 import overrides  # noqa: E402
 
-from rules import audits, corrections, directional, labels, osm, place_review, species, surnames, unconfirmed, vocabulary    # noqa: E402
+from rules import audits, corrections, directional, hamlets, labels, osm, place_review, species, surnames, unconfirmed, vocabulary    # noqa: E402
 from rules.base import Context, Override                                               # noqa: E402
 from tiers import evidence_tier                                                               # noqa: E402
 
@@ -84,6 +84,7 @@ def rule_osm_places(ctx):
 
 
 RULES = {
+    "hamlet_names": (hamlets.propose, "street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings"),
     "osm_places": (rule_osm_places, "street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2"),
     "name_resolver": (rule_name_resolver, "name-level resolver: kinds (and backed names) for streets at tiers 3-5, reviewed-safe changes only"),
     "corrections": (rule_corrections, "reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json"),
@@ -165,7 +166,7 @@ def main(argv=None):
         layer = {}
         for o in proposals:
             cur = ctx.rows.get(o.key)
-            if cur is not None and not a.force and evidence_tier(cur) == 1 and n not in ("wikidata_place_review", "unconfirmed_match", "corrections", "osm_etymology"):
+            if cur is not None and not a.force and evidence_tier(cur) == 1 and n not in ("wikidata_place_review", "unconfirmed_match", "hamlet_names", "corrections", "osm_etymology"):
                 continue
             layer[o.key] = o.record()
         change = overrides.diff(overrides.load_layer(n), list(layer.values()))

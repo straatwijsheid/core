@@ -32,6 +32,7 @@ from rules.base import Override
 
 RULE = "unconfirmed_match"
 SOURCE = "wikidata_unconfirmed"
+NOT_JUDGED = (RULE, "hamlet_names")     # layers left out of the data this rule judges
 CANDIDATES = config.ENRICHED / "wikidata_candidates.jsonl"
 
 # disambiguation, family and given names, category, street, road: never somebody or somewhere a street is named after
@@ -216,11 +217,12 @@ def decide(rows: list[dict], candidates: dict, cached: dict, evidence: Evidence,
 
 def propose(ctx) -> list[Override]:
     """The rule as the runner calls it. It judges the data as every *other* layer leaves it (corrections count as support, and a street that a
-    correction or an OpenStreetMap tag already decides is not marked), so it computes that state itself rather than using `ctx.final`."""
+    correction or an OpenStreetMap tag already decides is not marked), so it computes that state itself rather than using `ctx.final`. The
+    hamlet_names layer is left out too: it replaces matches this rule judges, and counting it would make the two undo each other."""
     import overrides
     import reconcile
     from osm_etymology import load as load_osm
-    rows = reconcile.compute_final(exclude=(RULE,))
+    rows = reconcile.compute_final(exclude=NOT_JUDGED)
     cached = {}
     for line in (config.ENRICHED / "all_streets_wikidata.jsonl").read_text().splitlines():
         if line.strip():

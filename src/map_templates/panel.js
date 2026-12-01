@@ -15,15 +15,28 @@
       var esc = function (t) { return String(t).replace(/[&<>"']/g,
         function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };
       // a street the gemeente's review sheet asks about links to it (its own buurt); other tier 3-5 streets get the general call to contribute
+      // The contribution form with this street and gemeente filled in (no GitHub needed). The gemeente goes by its CBS id, with the name as a fallback
+      // for the form to use if it cannot read its own lists; the form reads these, and sends nothing until the visitor does.
+      var formHref = function (p) {
+        var g = G.filter(function (x) { return x.id === p.g; })[0];
+        if (!g) return R.formUrl;
+        return R.formUrl + "?gemeente=" + encodeURIComponent(g.id) + "&gemeente_name=" + encodeURIComponent(g.name) + "&street=" + encodeURIComponent(p.n) + "#sw-form";
+      };
       var help = function (p, brief) {
         var unconfirmed = p.b === "wikidata_unconfirmed";      // named, but we ask whether it is right
         if (brief || !p.t || (p.t < 3 && !unconfirmed)) return "";
         var g = p.a !== undefined && G.filter(function (x) { return x.id === p.g; })[0];
         var ask = unconfirmed ? "Is this right?" : "Know who this is?";
         if (g && g.rv) return "<br><a href='" + R.sheetBase + g.rv + "#" + esc(p.a) + "' target='_blank' rel='noopener'>" + ask + " Answer in the review sheet for " + esc(g.name) + "</a>";
-        return "<br><a href='" + R.reviewUrl + "' target='_blank' rel='noopener'>" + ask + (unconfirmed ? " Help check it" : " Help name it") + "</a>";
+        return "<br><a href='" + esc(formHref(p)) + "' target='_blank' rel='noopener'>" + ask + (unconfirmed ? " Help check it" : " Help name it") + "</a>";
       };
-      var tpl = function (f, brief) {   // brief = hover tooltip: description shortened, no link (it cannot be clicked there); the click popup has it all
+      // every street's popup has the route to the form; where the call to help above already goes there it is not repeated
+      var tpl = function (f, brief) {
+        var html = body(f, brief), href = esc(formHref(f.properties));
+        if (brief || html.indexOf(href) >= 0) return html;
+        return html + "<br><a class='sw-fix' href='" + href + "' target='_blank' rel='noopener'>Suggest a correction (no GitHub needed)</a>";
+      };
+      var body = function (f, brief) {   // brief = hover tooltip: description shortened, no link (it cannot be clicked there); the click popup has it all
         var p = f.properties, h = "<b>" + esc(p.n) + "</b><br>";
         var tier = p.t ? "<br><span class='sw-muted'>Evidence tier " + p.t + ": " + esc(R.tiers[p.t]) + "</span>" : "";
         if (p.e === undefined) {
@@ -143,7 +156,7 @@
         return loading[g.id] = new Promise(function (resolve, reject) {
           loadScript("data/" + g.id + ".js", function () {
             var d = window.GM_DATA[g.id];
-            d.features.forEach(function (f) { if (f.properties.a !== undefined) f.properties.g = g.id; });   // which gemeente's sheet the street's anchor belongs to
+            d.features.forEach(function (f) { f.properties.g = g.id; });   // which gemeente a street belongs to: its review sheet anchor, and the contribution form's link
             built[g.id] = buildStreets(d);
             if (lab) lab.textContent = orig;
             delete loading[g.id];

@@ -42,7 +42,7 @@ def main():
     gray_style = {"color": CATEGORY_COLORS["unresolved"], "weight": 1, "opacity": 0.5}
     registry = write_data(streets, buurten, gemeente_codes, bfeats, feats, sheets)
 
-    render = {"palette": palette, "basis": SOURCE_LABELS, "tiers": {str(k): v for k, v in TIER_NAMES.items()}, "gray": gray_style, "unresolved": UNRESOLVED_TEXT, "sheetBase": SHEET_BASE, "reviewUrl": REVIEW_URL}
+    render = {"palette": palette, "basis": SOURCE_LABELS, "tiers": {str(k): v for k, v in TIER_NAMES.items()}, "gray": gray_style, "unresolved": UNRESOLVED_TEXT, "sheetBase": SHEET_BASE, "formUrl": REVIEW_URL}
     default = gemeenten.known(DEFAULT_GEMEENTE)
     initial = [default.lower()] if default in gemeente_codes else [g.lower() for g in gemeente_codes]
     m.get_root().html.add_child(folium.Element(gemeente_panel(registry, m.get_name(), render, initial)))

@@ -115,6 +115,7 @@ html, body, .leaflet-container, .leaflet-container button, .leaflet-container in
 .leaflet-container a, #legend-box a { color: var(--sw-link); }
 .sw-band a, .leaflet-container .sw-band a { color: #fff; }
 .sw-muted { color: var(--sw-ink-muted); }
+.sw-fix { font-size: 12px; }
 .street-tip { white-space: normal; width: max-content; max-width: 340px; overflow-wrap: break-word; }   /* max-content: an absolutely placed tooltip near the right edge would otherwise shrink to one letter per line */
 
 /* Leaflet's own controls and the provenance footer */

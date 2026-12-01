@@ -5,7 +5,7 @@ The project lives in three places, with three lifecycles. Knowing which is which
 | | Core repository | Build directory | Knowledge repository |
 |---|---|---|---|
 | What | the code, tests and docs | everything that can be rebuilt | human judgement that cannot be regenerated |
-| Where | `straatwijsheid/straatwijsheid` | `build/` (git-ignored; set `build_dir` to put it elsewhere) | `straatwijsheid/knowledge`, checked out at `knowledge/` (git-ignored in core) |
+| Where | `straatwijsheid/core` | `build/` (git-ignored; set `build_dir` to put it elsewhere) | `straatwijsheid/knowledge`, checked out at `knowledge/` (git-ignored in core) |
 | Licence | MIT | not distributed as such | CC-BY 4.0 |
 | Lifecycle | normal code review | delete and rebuild any time | pull requests from people with local knowledge |
 

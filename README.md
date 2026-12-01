@@ -7,7 +7,7 @@ with sub-kinds (composer, saint, tree, river, castle...), and test whether namin
 
 Current coverage: **all of Noord-Brabant, 59 gemeenten and about 44,600 named streets, paths and roads under construction**, built up wave by wave from Eindhoven outwards.
 The long-term goal is the whole of the Netherlands, and a steadily growing share of streets we can actually identify.
-Open work is tracked in the [issue tracker](https://github.com/straatwijsheid/straatwijsheid/issues).
+Open work is tracked in the [issue tracker](https://github.com/straatwijsheid/core/issues).
 
 **Live map: <https://maps.straatwijsheid.nl/>**
 

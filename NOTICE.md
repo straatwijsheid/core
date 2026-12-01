@@ -24,7 +24,7 @@ Keep it (or an equivalent that names all three) when you reuse a map, an export 
 
 | What | Licence | Reuse |
 |---|---|---|
-| Code (`straatwijsheid/straatwijsheid`) | MIT | any use; keep the copyright notice |
+| Code (`straatwijsheid/core`) | MIT | any use; keep the copyright notice |
 | Knowledge repository (`straatwijsheid/knowledge`): classifications, corrections, review answers, curated lists | CC-BY 4.0 | any use, including commercial, with credit as in its `ATTRIBUTION.md` |
 | Maps, images and screenshots built from the data | produced work | credit "© OpenStreetMap contributors" and the other sources; no share-alike on the image itself |
 | CSV/JSON street lists in the build outputs (`streets_classified.csv`, `streets_final.json`, `buurt_themes*`) | database combining our judgements with OSM-derived rows (street names, way classes, geometry) | treat as an ODbL derivative database: credit OSM contributors and, if you publish a database built from it, offer it under ODbL. Our own columns (category, subcategory, namesake, evidence tier) are CC-BY 4.0 on their own |

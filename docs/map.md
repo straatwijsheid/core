@@ -57,12 +57,24 @@ The data is split so a visitor loads only what they look at:
 | `data/gm####.js` | one gemeente's streets as GeoJSON, named by CBS code (`gm0772` is Eindhoven) | the first time the gemeente is switched on |
 | `data/buurten.js` | the buurt polygons of every gemeente, with themes | at start |
 | `data/search.js` | name, gemeente and bounding box of every street and buurt | the first time the search box is used |
+| `data/lookup/v1/gemeenten.json`, `data/lookup/v1/streets/gm####.json` | plain name lists for the website's contribution form (below); the map itself never loads them | by the form, on [straatwijsheid.nl/meedoen](https://straatwijsheid.nl/meedoen/) |
 
 Each file is written twice: plain `.js` and a pre-gzipped `.js.gz` several times smaller. Over http(s) the page fetches the `.gz` and decompresses it in the browser (`DecompressionStream`); if that fails, or when the page is opened from disk, it falls
 back to the plain script. The data files are `<script>` files rather than `fetch`ed JSON so the page also works from disk.
 
 Coordinates are rounded to about a metre and lightly simplified, which is invisible on the map and keeps the files smaller. Properties use short keys (`n` name, `k` colour index, `e` entity, `c` category, `s` subcategory, `f` confidence, `l` confidence label,
 `b` basis, `t` tier, `d` description, `u` source URL, `w` way class: `p` path, `c` under construction, `a` the anchor of the street in its gemeente's review sheet, set only when the sheet asks about it); they are set in `build_map.py`.
+
+## Name lists for the contribution form
+
+The form on straatwijsheid.nl lets a visitor pick a gemeente and then one of its streets. It reads two kinds of small static file from this site (cross-origin; GitHub Pages allows it), so it never downloads the search index or the map data:
+
+- `data/lookup/v1/gemeenten.json`: `{"schema": 1, "gemeenten": [{"id": "gm0772", "name": "Eindhoven", "province": "Noord-Brabant", "historic": true}]}`, sorted by name; `historic` appears only on a gemeente that no longer exists.
+- `data/lookup/v1/streets/gm0772.json`: `{"schema": 1, "id": "gm0772", "streets": ["..."]}`, that gemeente's street names, each once, sorted ignoring case and accents. The form loads only the gemeente a visitor picks.
+
+Names only (no geometry, no answers), plain `.json` (Pages compresses them; there are no `.gz` copies), the same streets the map shows. On the 59 gemeenten built so far the list of gemeenten is under 1 KB compressed and a street list is about 3 KB (Eindhoven, the largest, about 17 KB).
+
+This is a contract with another repository. A v1 file only ever **gains** fields; a change that removes or renames one goes in `v2/` and `v1/` stays until the website has moved. It does not depend on how the map's own data is delivered, so it should survive #45 as long as these paths keep being served, with cross-origin access. Written by `write_lookup` in `src/map_data.py` and tested in `tests/test_map_lookup.py`. The form accepts a name that is not in a list, so a missing street can still be reported, and it works if a list is missing: republishing an older release that has no `lookup/` is safe.
 
 ## Building and checking it
 
@@ -76,5 +88,5 @@ It reads `raw/streets.geojson`, `raw/buurten.geojson`, `enriched/streets_final.j
 ## Limits
 
 - A single page loads and draws one or a few gemeenten at a time; showing the whole country at once needs tiled data (issue #45).
-- The search index is one file; it will need splitting as coverage grows (#52, #45).
+- The search index is one file; it will need splitting as coverage grows (#52, #45). The contribution form's lists (`data/lookup/`) are already one file per gemeente.
 - The basemap is the OpenStreetMap standard tile layer, used under its tile usage policy (see [NOTICE.md](../NOTICE.md)); the provider is the `tile_url` setting.

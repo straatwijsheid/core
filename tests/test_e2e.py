@@ -34,6 +34,13 @@ def test_reconcile_reproduces_the_golden_classification_and_outputs_build():
         for script in ("analyze.py", "export_csv.py", "build_map.py"):
             run(script, env)
         assert (build / "output" / "streets_classified.csv").exists() and (build / "output" / "streets_map.html").exists()
+        # the lists the website's contribution form reads: every gemeente, and each one's streets
+        lookup = build / "output" / "data" / "lookup" / "v1"
+        listed = json.loads((lookup / "gemeenten.json").read_text())["gemeenten"]
+        assert {x["id"] for x in listed} == {g.lower() for g in {k[0] for k in got}} and len(listed) == 3, listed
+        for x in listed:
+            streets_of = {k[1] for k in got if k[0].lower() == x["id"]}
+            assert set(json.loads((lookup / "streets" / f"{x['id']}.json").read_text())["streets"]) == streets_of, x["id"]
         prov = json.loads((build / "output" / "PROVENANCE.json").read_text())
         assert {"generated_at", "code", "knowledge", "osm_snapshots"} <= prov.keys()
 

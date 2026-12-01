@@ -51,6 +51,8 @@ def test_diff_reports_regeneration():
 
 def test_layer_order_is_complete_and_legacy_first():
     assert O.LAYER_ORDER[0] == "legacy_hand" and O.LAYER_ORDER[-1] == "corrections"
+    assert O.LAYER_ORDER[1] == "legacy_replaced"                       # the recovered hand answers sit below every rule
+    assert not set(O.FROZEN) & set(O.PRECEDENCE)                       # no rule regenerates frozen data
     assert len(set(O.LAYER_ORDER)) == len(O.LAYER_ORDER)
     assert O.LAYER_ORDER.index("vocabulary") < O.LAYER_ORDER.index("species") < O.LAYER_ORDER.index("name_resolver")   # species refines vocabulary's output
 

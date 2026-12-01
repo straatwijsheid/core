@@ -52,7 +52,7 @@ Read the limits with the numbers: tagged streets are mostly well-known names, so
 
 ## What is in the package
 
-`index.html` (the map), `data/` (per-gemeente data, the buurt polygons and the search index, each as plain `.js` and pre-gzipped `.js.gz`), `assets/` (the Overpass fonts and their licence), `PROVENANCE.json`, `.nojekyll`. Not the CSVs or the reports: they are separate downloads.
+`index.html` (the map), `data/` (per-gemeente data, the buurt polygons and the search index, each as plain `.js` and pre-gzipped `.js.gz`; and `data/lookup/v1/`, the plain `.json` name lists the website's contribution form reads, see [map.md](map.md)), `assets/` (the Overpass fonts and their licence), `PROVENANCE.json`, `.nojekyll`. Not the CSVs or the reports: they are separate downloads.
 
 ## Before the map is public
 

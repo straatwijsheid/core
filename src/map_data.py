@@ -1,7 +1,11 @@
 """The map's data: loads the classified streets and buurten, turns them into GeoJSON features and writes the files the page loads
-(one script per gemeente, the buurt polygons and the search index, each also pre-gzipped)."""
+(one script per gemeente, the buurt polygons and the search index, each also pre-gzipped) and the small name lists the website's
+contribution form reads (data/lookup/, see `write_lookup`)."""
 import gzip
 import json
+import re
+import shutil
+import unicodedata
 
 import geopandas as gpd
 import numpy as np
@@ -113,8 +117,49 @@ def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
     return bfeats, feats, palette, sheets
 
 
+LOOKUP_SCHEMA = 1                      # the shape of data/lookup/v1/: v1 only ever gains fields; a breaking change goes in v2/ beside it
+GEMEENTE_ID = re.compile(r"^gm\d{4}$")
+
+
+def _order(name: str) -> tuple:
+    """Sort key without regard to case or accents (the map's search folds them the same way), then the exact name so the order is fixed."""
+    folded = "".join(c for c in unicodedata.normalize("NFD", name.casefold()) if not unicodedata.combining(c))
+    return (folded, name)
+
+
+def lookup_files(entries: list[dict], names_by_gemeente: dict[str, list]) -> dict[str, dict]:
+    """The name lists the website's contribution form reads, as {path under data/lookup/v1/: payload}.
+
+    `entries`: one {"id": "gm0772", "name", "province", ["historic": True]} per gemeente. `names_by_gemeente`: street names by that id.
+    `gemeenten.json` lists the gemeenten (by name, then id); `streets/<id>.json` has that gemeente's street names, each once, sorted, so the form
+    loads only the gemeente a visitor picks. Names only: no geometry, no answers. Several ways can share a name (a street and a path), hence once.
+    """
+    files = {}
+    for e in entries:
+        if not GEMEENTE_ID.match(e["id"]) or not e["name"] or not e["province"]:
+            raise ValueError(f"gemeente entry {e!r} needs an id like gm0772, a name and a province")
+    for e in sorted(entries, key=lambda e: (*_order(e["name"]), e["id"])):
+        names = {n.strip() for n in names_by_gemeente.get(e["id"], []) if isinstance(n, str) and n.strip()}
+        files[f"streets/{e['id']}.json"] = {"schema": LOOKUP_SCHEMA, "id": e["id"], "streets": sorted(names, key=_order)}
+    files["gemeenten.json"] = {"schema": LOOKUP_SCHEMA, "gemeenten": [
+        {"id": e["id"], "name": e["name"], "province": e["province"], **({"historic": True} if e.get("historic") else {})}
+        for e in sorted(entries, key=lambda e: (*_order(e["name"]), e["id"]))]}
+    return files
+
+
+def write_lookup(data_dir, entries, names_by_gemeente) -> None:
+    """Writes data/lookup/v1/. Plain .json only: GitHub Pages compresses it on the way out, and the form is never opened from disk.
+    The folder is rewritten completely so a gemeente that was removed leaves no list behind."""
+    root = data_dir / "lookup" / "v1"
+    shutil.rmtree(data_dir / "lookup", ignore_errors=True)
+    for rel, payload in lookup_files(entries, names_by_gemeente).items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def write_data(streets, buurten, gemeente_codes, bfeats, feats, sheets) -> list[dict]:
-    """Writes data/*.js(.gz) and returns the registry: one entry per gemeente for the page's panel."""
+    """Writes data/*.js(.gz) and data/lookup/, and returns the registry: one entry per gemeente for the page's panel."""
     # one script per gemeente, loaded on demand (a <script> rather than fetch() so the map
     # still works when streets_map.html is opened straight from disk)
     data_dir = config.OUTPUT / "data"
@@ -126,7 +171,7 @@ def write_data(streets, buurten, gemeente_codes, bfeats, feats, sheets) -> list[
         path.write_text(text)
         path.with_name(path.name + ".gz").write_bytes(gzip.compress(text.encode("utf-8"), 9, mtime=0))
 
-    registry = []
+    registry, lookup_entries = [], []
     for g in gemeente_codes:
         gid = g.lower()                                  # the map's id for a gemeente, and its data file name: data/gm0772.js
         payload = {"type": "FeatureCollection", "features": feats[g]}
@@ -134,6 +179,8 @@ def write_data(streets, buurten, gemeente_codes, bfeats, feats, sheets) -> list[
             f"(window.GM_DATA=window.GM_DATA||{{}})[{json.dumps(gid)}]="
             + json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + ";\n")
         gs = streets[streets["gemeente_code"] == g]
+        lookup_entries.append({"id": gid, "name": gemeenten.name_of(g), "province": gemeenten.province_of(g),
+                               **({"historic": True} if gemeenten.index()[g].get("historic") else {})})
         minx, miny, maxx, maxy = gs.total_bounds
         registry.append({"id": gid, "name": gemeenten.name_of(g), "streets": len(gs), "bounds": [[miny, minx], [maxy, maxx]],
                          **({"rv": str(review_sheet.sheet_path(g).relative_to(config.KNOWLEDGE))} if g in sheets else {})})
@@ -148,4 +195,5 @@ def write_data(streets, buurten, gemeente_codes, bfeats, feats, sheets) -> list[
     search = {"s": [[r["name"], r["gemeente_code"].lower(), *bbox(r["geometry"]), W.get(r.get("way_class"), "")] for _, r in streets.iterrows()],
               "b": [[r["name"], r["gemeente_code"].lower(), *bbox(r["geometry"])] for _, r in buurten.iterrows()]}
     write_js(data_dir / "search.js", "window.GM_SEARCH=" + json.dumps(search, separators=(",", ":"), ensure_ascii=False) + ";\n")
+    write_lookup(data_dir, lookup_entries, {g.lower(): list(names) for g, names in streets.groupby("gemeente_code")["name"]})
     return registry

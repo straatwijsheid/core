@@ -1,0 +1,52 @@
+name: docs changed
+
+# Tells the website to rebuild when a page it syncs from this repository changes (website#2), so a documentation change shows up within minutes
+# instead of at the nightly build. Which pages count is read from the website's scripts/docs-manifest.json (the single list), by
+# .github/scripts/send_docs_changed.py. The signal is a `repository_dispatch` event of type `docs-changed`, which the website's deploy workflow
+# accepts. It is sent by the GitHub App "Straatwijsheid Docs Rebuild", which exists only for this (Contents: write on the website repository, so
+# it can send the event, and nothing else). Configuration in this repository: variable DOCS_REBUILD_APP_CLIENT_ID, secret DOCS_REBUILD_APP_PRIVATE_KEY.
+# Start it by hand (Actions tab, or `gh workflow run "docs changed"`) to rebuild the site now.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# The workflow's own token only reads the code; sending the event uses the App's token.
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7, pinned: this job handles the App's private key
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Did a page the website syncs change?
+        id: check
+        env:
+          DOCS_KEY: code
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: python3 .github/scripts/send_docs_changed.py
+      - name: Get a token for the Docs Rebuild App
+        if: ${{ steps.check.outputs.send == 'true' }}
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc   # v3.4.0, pinned: it handles the App's private key
+        with:
+          client-id: ${{ vars.DOCS_REBUILD_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DOCS_REBUILD_APP_PRIVATE_KEY }}
+          repositories: website
+          permission-contents: write
+      - name: Tell the website to rebuild
+        if: ${{ steps.check.outputs.send == 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SOURCE: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh api repos/straatwijsheid/website/dispatches -f event_type=docs-changed -f "client_payload[source]=$SOURCE" -f "client_payload[sha]=$SHA"
+          echo "Sent docs-changed to straatwijsheid/website"

@@ -20,6 +20,7 @@ After `--apply`, run reconcile, analyze, build_map and export_csv (`pipeline.py 
 A street's final classification is built up in layers. `reconcile.py` computes the base (Wikidata plus buurt theme), then the layers are applied in the order of `PRECEDENCE` in `src/overrides.py`; **a later layer wins on the same street**.
 
 1. `legacy_hand`: the first-wave hand and LLM classifications (about 29k). Frozen and irreplaceable; no rule regenerates it.
+   Then `legacy_replaced`: 2,447 more of the same, which early rule runs had replaced when all overrides were one file with one entry per street. They were recovered from that file's history on 2026-12-01 (straatwijsheid#83), so that rules can read what they once read. Also frozen. Adding it changed no street.
 2. the rule layers, in this order: `vocabulary`, `titles`, `directional_road`, `species`, `label_cleanup`, `bare_surname`, `same_name_harmonise`, `person_consensus`, `theme_forced_name_fit`, `wikidata_place_review`, `unconfirmed_match`, `name_resolver`, `osm_places`, `hamlet_names`, `osm_etymology`
 3. `corrections`: reviewed street-level decisions. Last, so it overrides everything.
 

@@ -60,6 +60,19 @@ def test_pairing_and_rule():
         assert out["Frederiklaan"].entity_label == "Frederik Philips" and out["Frederiklaan"].subcategory == "industrialist"
 
 
+def test_a_tier_2_answer_with_the_tagged_label_is_promoted():
+    rows = [row("A", "Edisonstraat", "person", "inventor", "Thomas Edison"),                       # tier 2, same label as the tag -> promoted
+            row("A", "Kievitlaan", "thing", "fauna", "Northern Lapwing"),                           # a thing: our wording is kept, the tag only confirms it
+            row("A", "Rembrandtlaan", "person", "artist_visual", "Rembrandt van Rijn", source="wikidata")]   # tier 1 -> still left alone
+    rows[1]["entity_description"] = "Dutch name: kievit"
+    recs = [rec("A", "Edisonstraat", "person", "inventor", "Thomas Edison"), rec("A", "Kievitlaan", "thing", "fauna", "northern lapwing"),
+            rec("A", "Rembrandtlaan", "person", "artist_visual", "Rembrandt van Rijn")]
+    with fixture_build():
+        out = {o.street: o for o in osm.propose(_ctx(rows), recs)}
+    assert set(out) == {"Edisonstraat", "Kievitlaan"} and all(o.source == "osm_etymology" for o in out.values())
+    assert out["Kievitlaan"].entity_label == "Northern Lapwing" and out["Kievitlaan"].entity_description == "Dutch name: kievit"
+
+
 def test_label_agreement():
     assert label_agrees("Vincent van Gogh", "Vincent Willem van Gogh") and not label_agrees("Beech", "Oak")
 

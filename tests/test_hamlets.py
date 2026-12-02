@@ -74,5 +74,5 @@ tag = {"gemeente_code": "G", "street": "Elzen", "via": "wikidata", "items": [{"q
 below = dict(row("Elzen", "place", o.subcategory, "Elzen", "osm_place"), entity_description=o.entity_description)
 (tagged,) = osm.propose(Context(streets=[], final=[below]), [tag])
 assert tagged.source == "osm_etymology" and tagged.entity_label == "Elzen"
-assert not osm.propose(Context(streets=[], final=[dict(below, entity_description="something else")]), [tag])   # other same-label answers: as before
+assert osm.propose(Context(streets=[], final=[dict(below, entity_description="something else")]), [tag])[0].source == "osm_etymology"   # any tier-2 answer with the same label is promoted too (core#83)
 print("ok")

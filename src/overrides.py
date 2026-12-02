@@ -27,6 +27,10 @@ LEGACY = "legacy_hand"
 # Those answers were recovered from that file's history. Rules need them as input; wherever a rule layer still decides the street, that layer wins.
 REPLACED = "legacy_replaced"
 FROZEN = (LEGACY, REPLACED)         # hand-made data no rule regenerates
+# Layers whose rule votes with the other streets' current answers (so its figures and, at the margin, its answers move whenever anything else
+# changes) and whose entries were accepted after review. Regenerating one keeps every accepted entry as it is and adds proposals only for
+# streets it has no entry for (new streets, new gemeenten). See straatwijsheid#83.
+APPEND_ONLY = ("name_resolver",)
 # Layer order = dependency order, and later wins on the same street. Rules that refine another rule's output come after it (species turns the
 # generic plant/animal descriptions that vocabulary and the hand lists left into the actual species; label_cleanup repairs labels the classifiers
 # wrote; the audits check the classifiers' result; the resolver and OSM rules work on what is still unresolved or verify it). Reviewed
@@ -100,6 +104,17 @@ def merged(exclude=(), upto: str | None = None) -> dict:
         for o in load_layer(name):
             out[(o["gemeente_code"], o["street"])] = o
     return out
+
+
+def append_only(accepted: list[dict], proposed: list[dict]) -> tuple[list[dict], int, int]:
+    """The layer for an APPEND_ONLY rule: every accepted entry unchanged, plus the proposals for streets without one.
+    Returns (layer, number of proposals added, number of accepted entries the rule would answer differently today)."""
+    key = lambda o: (o["gemeente_code"], o["street"])
+    value = lambda o: tuple(o.get(f) for f in ("category", "subcategory", "entity_label"))
+    have = {key(o): o for o in accepted}
+    new = [o for o in proposed if key(o) not in have]
+    differ = sum(1 for o in proposed if key(o) in have and value(o) != value(have[key(o)]))
+    return [dict(o) for o in accepted] + new, len(new), differ
 
 
 def diff(old: list[dict], new: list[dict]) -> dict:

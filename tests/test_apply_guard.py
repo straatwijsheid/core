@@ -66,6 +66,24 @@ def test_pending_layers_are_read_from_memory_and_nothing_is_written():
         assert [o["street"] for o in O.load_layer("vocabulary")] == ["A"]                     # restored after an error too
 
 
+def test_an_append_only_layer_keeps_accepted_entries_and_adds_only_new_streets():
+    assert "name_resolver" in O.APPEND_ONLY and "name_resolver" in O.PRECEDENCE
+    accepted = [dict(entry("A", "Anna"), notes="5 streets, score 0.56"), entry("B", None)]
+    proposed = [dict(entry("A", "Anna"), notes="4 streets, score 0.53"),      # same answer, other figures: not a difference, and not taken over
+                entry("B", "Bram"),                                           # a different answer for an accepted street: kept as accepted
+                entry("C", "Cor")]                                            # no accepted entry: added
+    layer, added, differ = O.append_only(accepted, proposed)
+    assert [o["street"] for o in layer] == ["A", "B", "C"] and added == 1 and differ == 1
+    assert layer[0]["notes"] == "5 streets, score 0.56" and layer[1]["entity_label"] is None and layer[2]["entity_label"] == "Cor"
+    assert layer[0] is not accepted[0]                                         # a copy: the caller's list is not shared
+    assert O.append_only([], proposed)[1:] == (3, 0) and O.append_only(accepted, [])[1:] == (0, 0)
+    assert O.append_only(accepted, [])[0] == accepted                         # nothing proposed: nothing lost (a plain regeneration would drop both)
+    with Tmp():                                                                # and the guard sees the result as no change when nothing is new
+        O.write_layer("name_resolver", accepted)
+        layer, added, _ = O.append_only(O.load_layer("name_resolver", disk=True), [dict(entry("A", "Anna"), notes="other")])
+        assert added == 0 and O.diff(O.load_layer("name_resolver", disk=True), layer)["changed"] == 0
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

@@ -22,4 +22,17 @@ for themes in ({}, strong_theme):                          # a strong buurt them
     assert (row["category"], row["source"], row["entity_label"], evidence_tier(row)) == ("unresolved", "number_only", None, 5), row
 assert reconcile([hit("Plein 1944")], where, {})[0]["source"] != "number_only"      # a number inside a name is not the case
 assert _wikidata_candidate(hit("9")) is None and _wikidata_candidate(hit("Saturnusweg")) is not None
+
+# the resolver proposes nothing for them: with a table that has no entry, a name that is only a number is skipped before it is looked up
+from types import SimpleNamespace
+from names import propose
+row = lambda street: {"gemeente_code": "GM0772", "gemeente": "Eindhoven", "street": street, "category": "unresolved", "subcategory": None, "entity_label": None,
+                      "evidence_tier": 5, "source": "number_only", "notes": ""}
+for n in ["6", "17", "12a"]:
+    assert propose.evaluate(SimpleNamespace(final=[row(n)]), {}, idx=object()) == []
+try:
+    propose.evaluate(SimpleNamespace(final=[row("Saturnusweg")]), {}, idx=object())
+    raise SystemExit("a real name should reach the table lookup")
+except KeyError:
+    pass
 print("ok")

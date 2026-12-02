@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 
+from reconcile import is_number_only
 from rules.base import Context, Override
 from tiers import evidence_tier
 from . import candidates as C, resolve as R
@@ -49,6 +50,8 @@ def evaluate(ctx: Context, table: dict, idx: R.ContextIndex | None = None, min_s
         tier = evidence_tier(row)
         if tier < 3 or any(k in (row.get("notes") or "") for k in REVIEWED):
             continue
+        if is_number_only(row["street"]):
+            continue                                  # a numbered path has no name to read (#73); it was given a landscape kind from 'ordinary_compound'
         entry = table[C.name_key(row["street"])]
         res = R.resolve_street(entry, *idx.counters(row), street=(row["gemeente_code"], row["street"]))
         if res.decision != "accept" or res.score < min_score or res.margin < min_margin:

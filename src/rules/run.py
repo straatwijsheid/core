@@ -181,6 +181,9 @@ def main(argv=None):
                 continue
             layer[o.key] = o.record()
         new = list(layer.values())
+        if n in overrides.APPEND_ONLY:
+            new, added, differ = overrides.append_only(overrides.load_layer(n, disk=True), new)
+            print(f"  accepted entries kept as they are: {len(new) - added}; proposals for streets without one: {added}; accepted entries this rule would answer differently today (kept): {differ}")
         change = overrides.diff(overrides.load_layer(n, disk=True), new)
         print(f"  layer {n}: {len(layer)} entries; against the layer on disk: {change['added']} added, {change['removed']} removed, {change['changed']} changed, {change['unchanged']} unchanged")
         with overrides.pending({**pending, n: new}):

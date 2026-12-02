@@ -24,6 +24,10 @@ A street's final classification is built up in layers. `reconcile.py` computes t
 2. the rule layers, in this order: `vocabulary`, `titles`, `directional_road`, `species`, `label_cleanup`, `bare_surname`, `same_name_harmonise`, `person_consensus`, `theme_forced_name_fit`, `wikidata_place_review`, `unconfirmed_match`, `name_resolver`, `osm_places`, `hamlet_names`, `osm_etymology`
 3. `corrections`: reviewed street-level decisions. Last, so it overrides everything.
 
+**`name_resolver` is append-only.** Its answers were accepted after review, and the rule votes with the other streets' current answers, so its notes figures (how many streets back a kind, the scores) and, at the margin, its answers change whenever anything else does:
+regenerated from scratch it never reproduces (straatwijsheid#83). `--apply name_resolver` therefore keeps every accepted entry exactly as stored and adds only proposals for streets that have no entry (new streets, new gemeenten). `--check` prints how many entries are kept and
+how many of them the rule would answer differently today; those are left alone, and a deliberate change goes in `corrections`. The set is `APPEND_ONLY` in `src/overrides.py`.
+
 The order is dependency order: a rule that refines another rule's output comes after it (`species` turns the generic "Plant" description that `vocabulary` and the hand lists left into the actual species; the audits check what the classifiers produced;
 the resolver and the OpenStreetMap rules work on what is still unresolved, or verify it).
 
@@ -76,7 +80,7 @@ is to correct or verify: `wikidata_place_review`, `corrections`, `osm_etymology`
 
 **The guard.** `--apply` writes nothing, for any of the layers named, if the net effect on the map includes a street whose tier gets worse or whose answer changes at the same tier; it prints the counts and a few of each kind and exits with an error. Only a better tier passes
 without review. Once you have read the list and every change is intended, repeat the command with `--accept-effects` (`pipeline.py --apply-rules ... --accept-effects` passes it on). Several layers are judged together, so a street that one layer worsens and a later one repairs does not count.
-Many older layers are refused today because they no longer reproduce (straatwijsheid#83); `unconfirmed_match`, `hamlet_names` and `corrections` pass when nothing has changed.
+Many older layers are refused today because they no longer reproduce (straatwijsheid#83); `unconfirmed_match`, `hamlet_names` and `corrections` pass when nothing has changed, and `name_resolver` (append-only) passes unless it has new proposals that change answers.
 
 ## Add an exclusion
 

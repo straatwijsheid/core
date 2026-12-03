@@ -26,7 +26,7 @@ gh workflow run "publish map" -f tag=v0.1               # empty tag: the latest 
 gh release upload v0.1 build/dist/review-inputs.json.gz  # then run "regenerate sheets" in the knowledge repository (Actions) for the new sheets
 ```
 
-The workflow downloads `straatwijsheid-map.zip` from the release, checks it contains `index.html` and `data/`, and deploys it. The page reports where it came from in its footer (code commit, knowledge commit, OpenStreetMap snapshot dates).
+The workflow downloads `straatwijsheid-map.zip` from the release, checks it contains `index.html` and `data/`, and deploys it. It also compares the package's build time (`PROVENANCE.json`) with the live site's and **refuses an older map**: re-running an old tag is a rollback, so it fails unless `allow_older` is set (`gh workflow run "publish map" -f tag=v0.20 -f allow_older=true`). To republish the current map, use its own tag or leave the tag empty. If the live site has no readable `PROVENANCE.json`, the check warns and goes on. The page reports where it came from in its footer (code commit, knowledge commit, OpenStreetMap snapshot dates).
 
 To look at the packaged site before publishing: `python3 -m http.server --directory build/dist 8772` and open `http://localhost:8772/site/`.
 

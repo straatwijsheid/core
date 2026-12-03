@@ -1,7 +1,7 @@
 name: publish map
 
 # Publishes a packaged map (src/package_map.py) to GitHub Pages. The map is built on a machine that has the data, attached to a release as
-# straatwijsheid-map.zip, and deployed from there: the build needs hours of network access and never runs in CI. See docs/publishing.md.
+# straatwijsheid-map.zip, and deployed from there (an older map than the live one is refused unless allow_older is set): the build needs hours of network access and never runs in CI. See docs/publishing.md.
 on:
   workflow_dispatch:
     inputs:
@@ -9,6 +9,10 @@ on:
         description: "Release tag that holds straatwijsheid-map.zip (empty: the latest release)"
         required: false
         default: ""
+      allow_older:
+        description: "Deploy even if the map is older than the one that is live (a deliberate rollback). Re-running an old tag is a rollback."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,6 +38,18 @@ jobs:
           gh release download ${TAG:+"$TAG"} --repo "$GITHUB_REPOSITORY" --pattern straatwijsheid-map.zip
           mkdir site && unzip -q straatwijsheid-map.zip -d site
           test -f site/index.html && test -d site/data
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Refuse to replace the live map with an older one (core#91)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLOW_OLDER: ${{ inputs.allow_older }}
+        run: |
+          live_url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url 2>/dev/null || true)
+          rm -f live-provenance.json
+          if [ -n "$live_url" ]; then curl -fsSL --max-time 30 "${live_url%/}/PROVENANCE.json" -o live-provenance.json || rm -f live-provenance.json; fi
+          python3 .github/scripts/check_not_older.py "$( [ -f live-provenance.json ] && echo live-provenance.json )" site/PROVENANCE.json
       - name: Add Cloudflare Web Analytics (cookieless), if a token is configured
         env:
           CF_BEACON_TOKEN: ${{ vars.CF_BEACON_TOKEN }}

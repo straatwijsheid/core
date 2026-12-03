@@ -3,6 +3,7 @@
   python src/rules/run.py --list
   python src/rules/run.py --check [RULE ...]     dry run: what each rule proposes, relative to the layers below it
   python src/rules/run.py --apply RULE [...]     regenerate those rules' layers (knowledge/gemeenten/<province>/<gemeente>/overrides/<rule>.json) and nothing else
+  python src/rules/run.py --review-corrections   compare every manual correction with what the rules alone say (straatwijsheid#96)
   python src/rules/run.py --apply --cascade RULE regenerate RULE and every enabled rule above it, in precedence order
                                                  (then `pipeline.py rebuild`, or reconcile / analyze / build_map / export_csv)
   python src/rules/run.py --apply RULE --accept-effects   also write layers that would make answers worse or different (read the list first)
@@ -123,6 +124,46 @@ def compare(ctx, proposals):
     return same, diff, examples
 
 
+def review_corrections() -> int:
+    """Each correction against what the layers below it (rules, OpenStreetMap, Wikidata) say on their own. Corrections go stale: the rules may
+    later reach the same answer (the correction is redundant), a better tier, or a different answer at the same tier. Prints the ones to look at."""
+    import reconcile
+    below = {(r["gemeente_code"], r["street"]): r for r in reconcile.compute_final(upto="corrections")}
+    ans = lambda o: (o.get("category"), o.get("subcategory"), o.get("entity_label"))
+    groups = collections.defaultdict(list)
+    for c in overrides.load_layer("corrections", disk=True):
+        a = below.get((c["gemeente_code"], c["street"]))
+        if a is None:
+            groups["street no longer in the data"].append((c, None))
+            continue
+        tc, ta = evidence_tier(c), evidence_tier(a)
+        if ans(a) == ans(c):
+            groups["redundant: the rules reach the same answer"].append((c, a))
+        elif a.get("source") == "wikidata":
+            groups["overrides a Wikidata name match (usually why it exists)"].append((c, a))     # the match is by name; corrections exist to reject wrong ones
+        elif a.get("source") == "osm_etymology":
+            groups["an OpenStreetMap etymology tag now disagrees"].append((c, a))                 # independent evidence the correction may not have seen
+        elif ta <= tc:
+            groups["the rules disagree at the same or a better tier"].append((c, a))
+        else:
+            groups["the correction is still needed"].append((c, a))
+    total = sum(len(v) for v in groups.values())
+    print(f"{total} corrections compared with what the layers below them say:")
+    for k in ("the correction is still needed", "overrides a Wikidata name match (usually why it exists)", "redundant: the rules reach the same answer", "an OpenStreetMap etymology tag now disagrees", "the rules disagree at the same or a better tier", "street no longer in the data"):
+        print(f"  {len(groups.get(k, [])):5}  {k}")
+    fmt = lambda o: f"{o['category']}/{o.get('subcategory')}/{o.get('entity_label')} (tier {evidence_tier(o)}, {o.get('source')})"
+    for k in ("an OpenStreetMap etymology tag now disagrees", "the rules disagree at the same or a better tier", "redundant: the rules reach the same answer", "street no longer in the data"):
+        if groups.get(k):
+            print(f"\n{k} ({len(groups[k])}):")
+            for c, a in groups[k][:40]:
+                print(f"  {gemeenten.name_of(c['gemeente_code'])[:12]:13}{c['street'][:28]:29} correction {fmt(c)}" + (f"\n{'':43}rules      {fmt(a)}" if a else ""))
+                if k != "redundant: the rules reach the same answer" and c.get("notes"):
+                    print(f"{'':43}reason     {c['notes'][:110]}")
+            if len(groups[k]) > 40:
+                print(f"  ... and {len(groups[k]) - 40} more")
+    return 0
+
+
 def disabled() -> dict:
     return json.loads(STATUS.read_text()).get("disabled", {}) if STATUS.exists() else {}
 
@@ -132,6 +173,7 @@ def main(argv=None):
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--check", action="store_true", help="print what each rule proposes, relative to the layers below it")
     ap.add_argument("--apply", action="store_true", help="regenerate each named rule's override layer (and nothing else)")
+    ap.add_argument("--review-corrections", action="store_true", help="compare every manual correction with what the rules alone say: redundant ones, better tiers, disagreements (read-only)")
     ap.add_argument("--verify", action="store_true", help="re-apply every enabled rule in memory, in order, and fail (exit 1) if any street's answer would change at the same tier or get a worse tier; writes nothing")
     ap.add_argument("--cascade", action="store_true", help="with --apply: also regenerate every enabled rule above the named ones, in order (layers above a rule were computed seeing its old output)")
     ap.add_argument("--force", action="store_true", help="allow replacing tier-1 (externally verified) streets")
@@ -139,6 +181,8 @@ def main(argv=None):
     ap.add_argument("rules", nargs="*")
     a = ap.parse_args(argv)
     verify = a.verify
+    if a.review_corrections:
+        return review_corrections()
     if verify and (a.apply or a.rules):
         sys.exit("--verify takes no rule names and does not combine with --apply: it re-applies every enabled rule in memory")
     a.apply = a.apply or verify

@@ -30,6 +30,8 @@ Their entries were accepted after review, and their proposals depend on what the
 differently today; those are left alone. To retire or change an accepted entry, delete it from the layer (and add an exclusion if the rule would propose it again), or put the decision in `corrections`.
 The layers that read external data or the street's own geometry (`wikidata_place_review`, `osm_places`, `hamlet_names`) and `corrections` are regenerated and reproduce exactly; `legacy_hand` and `legacy_replaced` are frozen.
 
+**`run.py --review-corrections`** compares every manual correction with what the layers below it say on their own (read-only, about 30 s). It counts the corrections that are still needed, those that override a Wikidata name match (the usual reason a correction exists, not a problem), and lists the ones to look at: **redundant** (the rules now reach the same answer, so the correction can go), **an OpenStreetMap etymology tag now disagrees**, and **the rules disagree at the same or a better tier**. Read the reason on each before retiring or updating it (straatwijsheid#96).
+
 **`run.py --verify`** re-applies every enabled rule in memory, in order, and exits 1 if any street's answer would change at the same tier or get a worse tier (about two minutes; it needs the full build data). Run it after changing a rule or a layer and before a publish: it is
 the check that the committed layers still reproduce the data.
 

@@ -18,8 +18,8 @@ import re
 
 import config
 import enrich_wikidata as E
-import osm_etymology
 import overrides
+import person_kind
 from tiers import evidence_tier
 from .base import Context, Override
 
@@ -39,17 +39,7 @@ def is_person(hit) -> bool:
 
 
 def finer_type(hit: dict) -> str:
-    """The person's finer type, chosen the way the OpenStreetMap path chooses it: the most defining occupation by PRIORITY, then the description."""
-    subs = {osm_etymology.OCCUPATION[o] for o in hit.get("occ") or [] if o in osm_etymology.OCCUPATION}
-    for sub in osm_etymology.PRIORITY:
-        if sub in subs:
-            return sub
-    desc = hit.get("description") or ""
-    if re.search(r"\b(king|queen|prince|princess|emperor|duke|count|countess)\b", desc, re.I):
-        return "monarch_statesman"
-    if re.search(r"\bsaint\b|\bbishop\b|\bpriest\b|\bpope\b", desc, re.I):
-        return "religious"
-    return "other"
+    return person_kind.person_subcategory(hit.get("occ"), hit.get("description"), hit.get("qid"))
 
 
 def better(core_name: str, winner: dict, hits: list[dict]) -> dict | None:

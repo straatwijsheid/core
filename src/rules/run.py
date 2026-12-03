@@ -28,7 +28,7 @@ import config  # noqa: E402
 import gemeenten  # noqa: E402
 import overrides  # noqa: E402
 
-from rules import alias_match, audits, corrections, stage_names, directional, effects, hamlets, labels, osm, place_review, species, surnames, unconfirmed, vocabulary    # noqa: E402
+from rules import alias_match, audits, corrections, finer_type, stage_names, directional, effects, hamlets, labels, osm, place_review, species, surnames, unconfirmed, vocabulary    # noqa: E402
 from rules.base import Context, Override                                               # noqa: E402
 from tiers import evidence_tier                                                               # noqa: E402
 
@@ -90,6 +90,7 @@ def rule_osm_places(ctx):
 
 RULES = {
     "wikidata_alias_match": (alias_match.propose, "a person matched on the street name with a much less known namesake -> the well-known person who is also called that (tier 2)"),
+    "wikidata_finer_type": (finer_type.propose, "a Wikidata-matched person gets the finer type the occupations and description say (the same function as the OSM path); tier stays 1"),
     "stage_name_match": (stage_names.propose, "one-word street name matched to a little-known person with the same one-word label (a stage name) -> a person, not identified"),
     "hamlet_names": (hamlets.propose, "street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings"),
     "osm_places": (rule_osm_places, "street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2"),
@@ -228,7 +229,7 @@ def main(argv=None):
         layer = {}
         for o in proposals:
             cur = ctx.rows.get(o.key)
-            if cur is not None and not a.force and evidence_tier(cur) == 1 and n not in ("stage_name_match", "wikidata_alias_match", "wikidata_place_review", "unconfirmed_match", "hamlet_names", "corrections", "osm_etymology"):
+            if cur is not None and not a.force and evidence_tier(cur) == 1 and n not in ("stage_name_match", "wikidata_alias_match", "wikidata_finer_type", "wikidata_place_review", "unconfirmed_match", "hamlet_names", "corrections", "osm_etymology"):
                 continue
             layer[o.key] = o.record()
         new = list(layer.values())

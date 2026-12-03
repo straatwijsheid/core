@@ -21,10 +21,10 @@ A street's final classification is built up in layers. `reconcile.py` computes t
 
 1. `legacy_hand`: the first-wave hand and LLM classifications (about 29k). Frozen and irreplaceable; no rule regenerates it.
    Then `legacy_replaced`: 2,447 more of the same, which early rule runs had replaced when all overrides were one file with one entry per street. They were recovered from that file's history on 2026-12-01 (straatwijsheid#83), so that rules can read what they once read. Also frozen. Adding it changed no street.
-2. the rule layers, in this order: `vocabulary`, `titles`, `directional_road`, `species`, `label_cleanup`, `bare_surname`, `same_name_harmonise`, `person_consensus`, `theme_forced_name_fit`, `wikidata_place_review`, `unconfirmed_match`, `name_resolver`, `osm_places`, `hamlet_names`, `osm_etymology`
+2. the rule layers, in this order: `stage_name_match`, `vocabulary`, `titles`, `directional_road`, `species`, `label_cleanup`, `bare_surname`, `same_name_harmonise`, `person_consensus`, `theme_forced_name_fit`, `wikidata_place_review`, `unconfirmed_match`, `name_resolver`, `osm_places`, `hamlet_names`, `osm_etymology`
 3. `corrections`: reviewed street-level decisions. Last, so it overrides everything.
 
-**Most layers are append-only.** `APPEND_ONLY` in `src/overrides.py` lists them: `vocabulary`, `titles`, `directional_road`, `species`, `label_cleanup`, `bare_surname`, `same_name_harmonise`, `person_consensus`, `theme_forced_name_fit`, `unconfirmed_match`, `name_resolver` and `osm_etymology`.
+**Most layers are append-only.** `APPEND_ONLY` in `src/overrides.py` lists them: `stage_name_match`, `vocabulary`, `titles`, `directional_road`, `species`, `label_cleanup`, `bare_surname`, `same_name_harmonise`, `person_consensus`, `theme_forced_name_fit`, `unconfirmed_match`, `name_resolver` and `osm_etymology`.
 Their entries were accepted after review, and their proposals depend on what the layers below say (the resolver and the audits vote with other streets' current answers; the rest skip or copy what is already known), so regenerated from scratch they never reproduce
 (straatwijsheid#83). `--apply RULE` therefore keeps every accepted entry exactly as stored and adds only proposals for streets that have no entry (new streets, new gemeenten). `--check` prints how many entries are kept and how many of them the rule would answer
 differently today; those are left alone. To retire or change an accepted entry, delete it from the layer (and add an exclusion if the rule would propose it again), or put the decision in `corrections`.
@@ -45,6 +45,7 @@ A rule computes its proposals from the hand classifications plus the layers *bel
 
 | Rule | Module | Inputs (knowledge data and context) | What it does |
 |---|---|---|---|
+| `stage_name_match` | `stage_names.py` | `build/enriched/wikidata_candidates.jsonl` (sitelinks, Dutch Wikipedia article) | a one-word street name matched to a person whose whole label is that word, who is on fewer than 30 wikis and has no Dutch Wikipedia article (a stage name: Erika, Hector, Kamille): the match is withdrawn and the street is a person the name does not identify, tier 3 (core#74). `python src/wikidata_screen.py` measures it |
 | `vocabulary` | `vocabulary.py` | `global/vocabulary.json` (flowers, trees, birds, composers, painters, writers, royals, saints, science, myth, regions...), `global/famous_people.txt`, `global/person_labels.json` | the name alone shows the kind or the person; streets that do not already name a specific namesake (tier 3 to 5) |
 | `titles` | `vocabulary.py` | title and first-name patterns | Burgemeester, Pastoor, Dokter, "Jan X"... become an unidentified person of a kind (mayor, religious, other); streets at tier 5 |
 | `directional_road` | `directional.py` | `global/directional_places.json`; gemeente, wijk and buurt names in the data | `<Place>se<road>` (Eindhovensedijk) leads to that place: place/dutch_town or foreign_town |

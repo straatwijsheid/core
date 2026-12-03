@@ -132,11 +132,16 @@ def main(argv=None):
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--check", action="store_true", help="print what each rule proposes, relative to the layers below it")
     ap.add_argument("--apply", action="store_true", help="regenerate each named rule's override layer (and nothing else)")
+    ap.add_argument("--verify", action="store_true", help="re-apply every enabled rule in memory, in order, and fail (exit 1) if any street's answer would change at the same tier or get a worse tier; writes nothing")
     ap.add_argument("--cascade", action="store_true", help="with --apply: also regenerate every enabled rule above the named ones, in order (layers above a rule were computed seeing its old output)")
     ap.add_argument("--force", action="store_true", help="allow replacing tier-1 (externally verified) streets")
     ap.add_argument("--accept-effects", action="store_true", help="with --apply: write even if streets would get a worse tier or a different answer at the same tier")
     ap.add_argument("rules", nargs="*")
     a = ap.parse_args(argv)
+    verify = a.verify
+    if verify and (a.apply or a.rules):
+        sys.exit("--verify takes no rule names and does not combine with --apply: it re-applies every enabled rule in memory")
+    a.apply = a.apply or verify
     import schema
     schema.require()                  # refuse an incompatible knowledge checkout before reading or writing any layer
     off = disabled()
@@ -185,7 +190,7 @@ def main(argv=None):
             new, added, differ = overrides.append_only(overrides.load_layer(n, disk=True), new)
             print(f"  accepted entries kept as they are: {len(new) - added}; proposals for streets without one: {added}; accepted entries this rule would answer differently today (kept): {differ}")
         change = overrides.diff(overrides.load_layer(n, disk=True), new)
-        print(f"  layer {n}: {len(layer)} entries; against the layer on disk: {change['added']} added, {change['removed']} removed, {change['changed']} changed, {change['unchanged']} unchanged")
+        print(f"  layer {n}: {len(new)} entries; against the layer on disk: {change['added']} added, {change['removed']} removed, {change['changed']} changed, {change['unchanged']} unchanged")
         with overrides.pending({**pending, n: new}):
             after = reconcile.compute_final()
         effect = effects.compare(before, after)
@@ -193,6 +198,16 @@ def main(argv=None):
         if a.apply:
             pending[n] = new
             before = after             # the next layer is judged against the data as it will be after this one
+    if verify:
+        net = effects.compare(start, before)
+        print(f"\nRe-applying every enabled rule in memory ({len(pending)} layers):\n{net.line()}")
+        for kind, gemeente, street, was, now in net.examples:
+            print(f"  {kind:8}{gemeente[:12]:13}{street:28} {was}  ->  {now}")
+        if net.risky:
+            print(f"\nVERIFY FAILED: a regeneration would change {net.changed} answers at the same tier and make {net.worse} worse. The layers no longer reproduce the data (straatwijsheid#83).")
+            return 1
+        print("verify ok: re-applying the rules makes no answer different or worse.")
+        return 0
     if a.apply:
         net = effects.compare(start, before)
         if len(pending) > 1:

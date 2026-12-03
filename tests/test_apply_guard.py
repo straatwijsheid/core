@@ -66,6 +66,14 @@ def test_pending_layers_are_read_from_memory_and_nothing_is_written():
         assert [o["street"] for o in O.load_layer("vocabulary")] == ["A"]                     # restored after an error too
 
 
+def test_append_only_layers_are_the_data_relative_rules_and_never_the_external_ones():
+    for n in ("name_resolver", "same_name_harmonise", "theme_forced_name_fit", "unconfirmed_match", "osm_etymology", "vocabulary"):
+        assert n in O.APPEND_ONLY, n
+    for n in ("osm_places", "hamlet_names", "corrections", "wikidata_place_review", *O.FROZEN):
+        assert n not in O.APPEND_ONLY, n
+    assert set(O.APPEND_ONLY) <= set(O.PRECEDENCE)
+
+
 def test_an_append_only_layer_keeps_accepted_entries_and_adds_only_new_streets():
     assert "name_resolver" in O.APPEND_ONLY and "name_resolver" in O.PRECEDENCE
     accepted = [dict(entry("A", "Anna"), notes="5 streets, score 0.56"), entry("B", None)]

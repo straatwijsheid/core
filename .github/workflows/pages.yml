@@ -30,6 +30,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v7          # first: a checkout cleans the workspace, so it must run before the package is unpacked into site/
+        with:
+          sparse-checkout: .github/scripts
       - name: Download the packaged map from the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -38,9 +41,6 @@ jobs:
           gh release download ${TAG:+"$TAG"} --repo "$GITHUB_REPOSITORY" --pattern straatwijsheid-map.zip
           mkdir site && unzip -q straatwijsheid-map.zip -d site
           test -f site/index.html && test -d site/data
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: .github/scripts
       - name: Refuse to replace the live map with an older one (core#91)
         env:
           GH_TOKEN: ${{ github.token }}

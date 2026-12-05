@@ -91,7 +91,7 @@ def rule_osm_places(ctx):
 RULES = {
     "wikidata_alias_match": (alias_match.propose, "a person matched on the street name with a much less known namesake -> the well-known person who is also called that (tier 2)"),
     "wikidata_finer_type": (finer_type.propose, "a Wikidata-matched person gets the finer type the occupations and description say (the same function as the OSM path); tier stays 1"),
-    "wikidata_verified": (verified.propose, "a tier-2 person answer whose label is exactly one human on Wikidata and fits our finer type -> the same answer verified (tier 1)"),
+    "wikidata_verified": (verified.propose, "a tier-2 person or place answer whose label is exactly one human (or one place of our kind) on Wikidata -> the same answer verified (tier 1)"),
     "stage_name_match": (stage_names.propose, "one-word street name matched to a little-known person with the same one-word label (a stage name) -> a person, not identified"),
     "hamlet_names": (hamlets.propose, "street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings"),
     "osm_places": (rule_osm_places, "street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2"),

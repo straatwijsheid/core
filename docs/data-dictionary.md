@@ -306,7 +306,7 @@ Layers are applied in this order; a later one wins on the same street. `legacy_h
 | 3 | `stage_name_match` | one-word street name matched to a little-known person with the same one-word label (a stage name) -> a person, not identified |
 | 4 | `wikidata_alias_match` | a person matched on the street name with a much less known namesake -> the well-known person who is also called that (tier 2) |
 | 5 | `wikidata_finer_type` | a Wikidata-matched person gets the finer type the occupations and description say (the same function as the OSM path); tier stays 1 |
-| 6 | `wikidata_verified` | a tier-2 person answer whose label is exactly one human on Wikidata and fits our finer type -> the same answer verified (tier 1) |
+| 6 | `wikidata_verified` | a tier-2 person or place answer whose label is exactly one human (or one place of our kind) on Wikidata -> the same answer verified (tier 1) |
 | 7 | `vocabulary` | flowers, trees, birds, composers, painters, saints, science, myth, regions... by name |
 | 8 | `titles` | Burgemeester/Pastoor/first-name patterns -> an unidentified person |
 | 9 | `directional_road` | <Place>se<road> streets -> the place they lead to |

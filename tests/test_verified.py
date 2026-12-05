@@ -50,6 +50,21 @@ def test_the_rule_keeps_the_answer_and_only_raises_its_evidence():
     assert (o.category, o.subcategory, o.entity_label, o.source) == ("person", "artist_visual", "Jan Vermeer", "wikidata") and o.source_url.endswith("/Q1")
 
 
+def place_item(qid, label, p31, desc=""):
+    return {"qid": qid, "label": label, "names": [], "p31": p31, "occ": [], "description": desc, "sitelinks": 5}
+
+
+def test_a_place_is_verified_when_one_place_of_our_kind_has_the_label():
+    street, name, river, town = "Q79007", "Q101352", "Q4022", "Q532"
+    hits = [place_item("Q1", "Demer", [river], "river in Belgium"), place_item("Q2", "Demer", [name]), place_item("Q3", "Demer", [street])]
+    assert V.verify_place(row("x", "Demer", sub="river", category="place"), hits)[0] == "verified"
+    assert V.verify_place(row("x", "Demer", sub="dutch_town", category="place"), hits)[0] == "clash"     # the only place is a river
+    two = hits + [place_item("Q4", "Demer", [river])]
+    assert V.verify_place(row("x", "Demer", sub="river", category="place"), two)[0] == "ambiguous"
+    mixed = [place_item("Q5", "Gilze", [town]), place_item("Q6", "Gilze", [river])]
+    assert V.verify_place(row("x", "Gilze", sub="dutch_town", category="place"), mixed)[0] == "verified"     # the other namesake is of another kind
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):

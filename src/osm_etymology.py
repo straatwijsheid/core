@@ -45,18 +45,7 @@ out tags center meta;"""
 
 # --- Wikidata item -> our (category, subcategory) -------------------------------------------------------------------
 HUMAN, FICTIONAL_HUMAN = "Q5", "Q15632617"
-OCCUPATION = {   # occupation (P106) -> subcategory
-    "Q82955": "politician_statesman", "Q372436": "politician_statesman", "Q193391": "politician_statesman", "Q189290": "military",
-    "Q47064": "military", "Q1028181": "artist_visual", "Q1281618": "artist_visual", "Q483501": "artist_visual", "Q36180": "writer_poet",
-    "Q49757": "writer_poet", "Q482980": "writer_poet", "Q6625963": "writer_poet", "Q36834": "musician_composer", "Q639669": "musician_composer",
-    "Q158852": "musician_composer", "Q901": "scientist", "Q169470": "scientist", "Q593644": "scientist", "Q170790": "scientist",
-    "Q205375": "scientist", "Q81096": "scientist", "Q39631": "scientist_physician", "Q42973": "architect_or_historian", "Q201788": "architect_or_historian",
-    "Q11900058": "explorer", "Q131524": "explorer", "Q33999": "other", "Q250867": "religious", "Q42603": "religious", "Q1234713": "religious",
-    "Q43115": "religious", "Q116": "monarch_statesman", "Q2259532": "monarch_statesman", "Q12097": "monarch_statesman", "Q4964182": "writer_poet",
-    "Q1930187": "writer_poet", "Q40348": "legal_scholar", "Q185351": "legal_scholar", "Q2095549": "aviation_pioneer", "Q16533": "legal_scholar",
-}
-PRIORITY = ["monarch_statesman", "religious", "military", "musician_composer", "artist_visual", "writer_poet", "scientist", "scientist_physician",
-            "explorer", "architect_or_historian", "legal_scholar", "politician_statesman", "aviation_pioneer", "other"]
+from person_kind import OCCUPATION, PRIORITY, person_subcategory   # noqa: E402,F401  (one finer type per item, shared with the name-match path)
 PLACE_WORDS = re.compile(r"\b(commune|municipality|town|city|province|region|island|country|river|village|capital|department|county|lake|mountain|hamlet|district|settlement|battle)\b", re.I)
 BIO_WORDS = re.compile(r"\b(species|genus|bird|insect|fish|mammal|plant|flower|tree|butterfly|dragonfly|beetle|fungus|shrub|herb|taxon)\b", re.I)
 
@@ -64,22 +53,14 @@ BIO_WORDS = re.compile(r"\b(species|genus|bird|insect|fish|mammal|plant|flower|t
 KINDS = {k: v for k, v in json.loads((config.GLOBAL / "osm_entity_kinds.json").read_text()).items() if not k.startswith("_")}
 
 
-def classify_entity(ent: dict) -> tuple[str | None, str | None]:
+def classify_entity(ent: dict, qid: str | None = None) -> tuple[str | None, str | None]:
     """(category, subcategory) for a Wikidata entity as returned by wbgetentities, or (None, None) if we cannot tell."""
     claims = ent.get("claims", {})
     ids = lambda p: [c["mainsnak"]["datavalue"]["value"]["id"] for c in claims.get(p, []) if c.get("mainsnak", {}).get("datavalue")]
     p31, p106 = set(ids("P31")), ids("P106")
     desc = (ent.get("descriptions", {}).get("en", {}) or {}).get("value", "")
     if HUMAN in p31:
-        subs = {OCCUPATION[o] for o in p106 if o in OCCUPATION}
-        for sub in PRIORITY:          # a person with several occupations: the most defining one wins
-            if sub in subs:
-                return "person", sub
-        if re.search(r"\b(king|queen|prince|princess|emperor|duke|count|countess)\b", desc, re.I):
-            return "person", "monarch_statesman"
-        if re.search(r"\bsaint\b|\bbishop\b|\bpriest\b|\bpope\b", desc, re.I):
-            return "person", "religious"
-        return "person", "other"
+        return "person", person_subcategory(p106, desc, qid)
     if FICTIONAL_HUMAN in p31 or re.search(r"\b(fictional|legendary)\b|mytholog|\b(god|goddess|deity|titan)\b", desc, re.I):
         return "person", "mythological_figure" if re.search(r"mytholog|\b(god|goddess|deity|titan)\b", desc, re.I) else "literary_mythical_figure"
     if re.search(r"\bperson from\b|\binhabitant\b", desc, re.I):

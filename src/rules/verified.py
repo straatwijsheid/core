@@ -1,0 +1,70 @@
+"""Verify a tier-2 answer against Wikidata: the person our answer names is a single item there (straatwijsheid#31).
+
+A tier-2 answer says who a street is named after from general knowledge ("Queen Juliana", "Johannes Vermeer"). This rule looks the *label* up on
+Wikidata (`python src/wikidata_labels.py person`, build/enriched/wikidata_label_candidates.jsonl) and verifies the answer when:
+
+* exactly one **human** among the first ten search results has that label or an alias (no other person the label could mean), and
+* the item's finer type (`person_kind`, the same function as the other paths) agrees with ours, unless ours is "other" or unspecified. A finer type of "other" on Wikidata's side does not agree: a lone modern namesake (a wrestler called Icarus, a darts player called Titan) must not verify a myth or a priest.
+
+The answer does not change: same person, label and finer type. Only its evidence does (source Wikidata, tier 1), with the item linked. As for
+every Wikidata match, this shows that the person exists and our reading is consistent with the item, not that a street is named after them.
+Several humans with the label, or a clash of types, leave the answer at tier 2 for the review sheets. Later layers and corrections win."""
+from __future__ import annotations
+
+import json
+import re
+
+import config
+import enrich_wikidata as E
+import person_kind
+from tiers import evidence_tier
+from .base import Context, Override
+
+RULE = "wikidata_verified"
+LABELS = config.ENRICHED / "wikidata_label_candidates.jsonl"
+VAGUE = ("other", "unspecified_individual", None)
+
+
+def norm(s) -> str:
+    return re.sub(r"\W", "", (s or "").lower())
+
+
+def humans_called(label: str, hits: list[dict]) -> list[dict]:
+    n = norm(label)
+    return [h for h in hits if E.PERSON_QID in (h.get("p31") or []) and n in {norm(x) for x in (h.get("names") or []) + [h.get("label")]}]
+
+
+def fits(sub, item: dict) -> bool:
+    theirs = person_kind.person_subcategory(item.get("occ"), item.get("description"), item.get("qid"))
+    return sub in VAGUE or theirs == sub or {sub, theirs} <= {"scientist", "scientist_physician", "physician_medical", "engineer"}
+
+
+def verify(row: dict, hits: list[dict]) -> tuple[str, dict | None]:
+    """('verified', item) | ('ambiguous', None) | ('clash', item) | ('none', None)."""
+    found = humans_called(row["entity_label"], hits)
+    if not found:
+        return "none", None
+    if len(found) > 1:
+        return "ambiguous", None
+    return ("verified" if fits(row.get("subcategory"), found[0]) else "clash"), found[0]
+
+
+def propose(ctx: Context, cache: dict | None = None) -> list[Override]:
+    if cache is None:
+        cache = {}
+        if LABELS.exists():
+            for line in LABELS.open(encoding="utf-8"):
+                o = json.loads(line)
+                cache[o["label"]] = o["hits"]
+    out = []
+    for r in ctx.final:
+        if r.get("category") != "person" or r.get("source") != "claude_knowledge" or not r.get("entity_label") or evidence_tier(r) != 2:
+            continue
+        status, item = verify(r, cache.get(r["entity_label"], []))
+        if status != "verified":
+            continue
+        out.append(Override(r["gemeente_code"], r["street"], "person", r.get("subcategory"), r["entity_label"], r.get("entity_description"), r.get("confidence") or 0.7,
+                            source="wikidata", source_url=f"https://www.wikidata.org/wiki/{item['qid']}",
+                            notes=f"Verified: '{item['label']}' ({(item.get('description') or '').strip()[:60]}; {item.get('sitelinks') or 0} sitelinks) is the only person on Wikidata called "
+                                  f"'{r['entity_label']}'; the answer is unchanged", rule=RULE))
+    return out

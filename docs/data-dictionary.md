@@ -306,22 +306,23 @@ Layers are applied in this order; a later one wins on the same street. `legacy_h
 | 3 | `stage_name_match` | one-word street name matched to a little-known person with the same one-word label (a stage name) -> a person, not identified |
 | 4 | `wikidata_alias_match` | a person matched on the street name with a much less known namesake -> the well-known person who is also called that (tier 2) |
 | 5 | `wikidata_finer_type` | a Wikidata-matched person gets the finer type the occupations and description say (the same function as the OSM path); tier stays 1 |
-| 6 | `vocabulary` | flowers, trees, birds, composers, painters, saints, science, myth, regions... by name |
-| 7 | `titles` | Burgemeester/Pastoor/first-name patterns -> an unidentified person |
-| 8 | `directional_road` | <Place>se<road> streets -> the place they lead to |
-| 9 | `species` | generic plant/animal description -> the actual species |
-| 10 | `label_cleanup` | saint labels that repeat the road word (Saint Janstraat -> Saint John) |
-| 11 | `bare_surname` | Wikidata family-name-only matches, resolved with the buurt's naming theme |
-| 12 | `same_name_harmonise` | same name, different class, no buurt support -> the majority class |
-| 13 | `person_consensus` | unidentified person streets take the kind of person the buurt supports |
-| 14 | `theme_forced_name_fit` | labels forced by a buurt theme need support from the name itself |
-| 15 | `wikidata_place_review` | accepted Wikidata place matches that are not places, or have a misleading description |
-| 16 | `unconfirmed_match` | automatic Wikidata matches that another match could replace and nothing supports -> same name, unconfirmed (tier 2) |
-| 17 | `name_resolver` | name-level resolver: kinds (and backed names) for streets at tiers 3-5, reviewed-safe changes only |
-| 18 | `osm_places` | street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2 |
-| 19 | `hamlet_names` | street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings |
-| 20 | `osm_etymology` | OpenStreetMap name:etymology(:wikidata) -> the namesake, tier 1 (conflicts with our tier 1-2 are left alone) |
-| 21 | `corrections` | reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json |
+| 6 | `wikidata_verified` | a tier-2 person answer whose label is exactly one human on Wikidata and fits our finer type -> the same answer verified (tier 1) |
+| 7 | `vocabulary` | flowers, trees, birds, composers, painters, saints, science, myth, regions... by name |
+| 8 | `titles` | Burgemeester/Pastoor/first-name patterns -> an unidentified person |
+| 9 | `directional_road` | <Place>se<road> streets -> the place they lead to |
+| 10 | `species` | generic plant/animal description -> the actual species |
+| 11 | `label_cleanup` | saint labels that repeat the road word (Saint Janstraat -> Saint John) |
+| 12 | `bare_surname` | Wikidata family-name-only matches, resolved with the buurt's naming theme |
+| 13 | `same_name_harmonise` | same name, different class, no buurt support -> the majority class |
+| 14 | `person_consensus` | unidentified person streets take the kind of person the buurt supports |
+| 15 | `theme_forced_name_fit` | labels forced by a buurt theme need support from the name itself |
+| 16 | `wikidata_place_review` | accepted Wikidata place matches that are not places, or have a misleading description |
+| 17 | `unconfirmed_match` | automatic Wikidata matches that another match could replace and nothing supports -> same name, unconfirmed (tier 2) |
+| 18 | `name_resolver` | name-level resolver: kinds (and backed names) for streets at tiers 3-5, reviewed-safe changes only |
+| 19 | `osm_places` | street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2 |
+| 20 | `hamlet_names` | street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings |
+| 21 | `osm_etymology` | OpenStreetMap name:etymology(:wikidata) -> the namesake, tier 1 (conflicts with our tier 1-2 are left alone) |
+| 22 | `corrections` | reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json |
 
 ## Knowledge files
 

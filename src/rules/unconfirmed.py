@@ -32,7 +32,7 @@ from rules.base import Override
 
 RULE = "unconfirmed_match"
 SOURCE = "wikidata_unconfirmed"
-NOT_JUDGED = (RULE, "hamlet_names")     # layers left out of the data this rule judges
+NOT_JUDGED = (RULE, "hamlet_names", "wikidata_verified")     # layers left out of the data this rule judges (a verified answer is not an automatic match)
 CANDIDATES = config.ENRICHED / "wikidata_candidates.jsonl"
 
 # disambiguation, family and given names, category, street, road: never somebody or somewhere a street is named after

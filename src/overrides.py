@@ -30,12 +30,12 @@ FROZEN = (LEGACY, REPLACED)         # hand-made data no rule regenerates
 # Layers whose rule votes with the other streets' current answers (so its figures and, at the margin, its answers move whenever anything else
 # changes) and whose entries were accepted after review. Regenerating one keeps every accepted entry as it is and adds proposals only for
 # streets it has no entry for (new streets, new gemeenten). See straatwijsheid#83.
-APPEND_ONLY = ("stage_name_match", "wikidata_alias_match", "wikidata_finer_type", "vocabulary", "titles", "directional_road", "species", "label_cleanup", "bare_surname", "same_name_harmonise", "person_consensus", "theme_forced_name_fit", "unconfirmed_match", "name_resolver", "osm_etymology")
+APPEND_ONLY = ("stage_name_match", "wikidata_alias_match", "wikidata_finer_type", "wikidata_verified", "vocabulary", "titles", "directional_road", "species", "label_cleanup", "bare_surname", "same_name_harmonise", "person_consensus", "theme_forced_name_fit", "unconfirmed_match", "name_resolver", "osm_etymology")
 # Layer order = dependency order, and later wins on the same street. Rules that refine another rule's output come after it (species turns the
 # generic plant/animal descriptions that vocabulary and the hand lists left into the actual species; label_cleanup repairs labels the classifiers
 # wrote; the audits check the classifiers' result; the resolver and OSM rules work on what is still unresolved or verify it). Reviewed
 # corrections are last. rules/run.py imports this list.
-PRECEDENCE = ["stage_name_match", "wikidata_alias_match", "wikidata_finer_type", "vocabulary", "titles", "directional_road", "species", "label_cleanup", "bare_surname", "same_name_harmonise", "person_consensus",
+PRECEDENCE = ["stage_name_match", "wikidata_alias_match", "wikidata_finer_type", "wikidata_verified", "vocabulary", "titles", "directional_road", "species", "label_cleanup", "bare_surname", "same_name_harmonise", "person_consensus",
               "theme_forced_name_fit", "wikidata_place_review", "unconfirmed_match", "name_resolver", "osm_places", "hamlet_names",
               "osm_etymology", "corrections"]
 LAYER_ORDER = [*FROZEN] + PRECEDENCE

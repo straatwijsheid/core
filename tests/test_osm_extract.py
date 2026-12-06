@@ -18,6 +18,7 @@ def build(path):
         w.add_way(osmium.osm.mutable.Way(id=101, nodes=[2, 3], tags={"highway": "track", "name": "Beukenlaan", "name:etymology:wikidata": "Q1"}, version=2, changeset=8, timestamp="2026-11-02T10:00:00Z"))
         w.add_way(osmium.osm.mutable.Way(id=102, nodes=[3, 4], tags={"highway": "track"}))                      # unnamed: not a street
         w.add_way(osmium.osm.mutable.Way(id=103, nodes=[1, 2, 3, 4, 1], tags={"natural": "water", "name": "De Plas"}))   # a closed way: a place
+        w.add_relation(osmium.osm.mutable.Relation(id=200, members=[("w", 100, ""), ("w", 101, "")], tags={"type": "waterway", "waterway": "river", "name": "De Rivier"}))
 
 
 def test_streets_etymology_and_places_come_out_in_the_overpass_shapes():
@@ -37,6 +38,8 @@ def test_streets_etymology_and_places_come_out_in_the_overpass_shapes():
     places = {p["name"]: p for p in got["place"]}
     assert places["Zwartven"]["kind"] == "place=hamlet" and places["Zwartven"]["id"] == "n10"
     assert places["De Plas"]["kind"] == "natural=water" and places["De Plas"]["id"] == "w103"
+    assert places["De Rivier"]["id"] == "r200" and places["De Rivier"]["kind"] == "waterway=river"      # a line relation: the middle of its members' box
+    assert abs(places["De Rivier"]["lat"] - 51.005) < 1e-6 and abs(places["De Rivier"]["lon"] - 5.005) < 1e-6
 
 
 def test_the_kind_rules_match_the_overpass_query():
@@ -60,7 +63,7 @@ def test_the_readers_take_their_data_from_the_extract_when_asked():
             assert {w["tags"]["name"] for w in osm_streets.fetch_ways((50.9, 4.9, 51.1, 5.1))} == {"Dorpsstraat", "Beukenlaan"}
             assert osm_streets.fetch_ways((52.0, 4.9, 52.1, 5.1)) == []                      # a box without streets
             assert X.describe().startswith("Geofabrik extract t.osm.pbf")
-            assert [e["id"] for e in X.load_etymology()] == [101] and {p["name"] for p in X.load_places()} == {"Zwartven", "De Plas"}
+            assert [e["id"] for e in X.load_etymology()] == [101] and {p["name"] for p in X.load_places()} == {"Zwartven", "De Plas", "De Rivier"}
         finally:
             config.OSM_SOURCE, config.OSM_EXTRACT_DIR, osm_streets._EXTRACT = old
 

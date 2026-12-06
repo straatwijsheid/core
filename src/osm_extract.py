@@ -65,14 +65,50 @@ def _bbox_center(points) -> dict:
     return {"lat": (min(lats) + max(lats)) / 2, "lon": (min(lons) + max(lons)) / 2}
 
 
+def _line_relations(path) -> dict:
+    """Named relations that are not areas (a river or canal relation: Rhein, Dommel, Amer) and are of a place kind: id -> (tags, member way ids)."""
+    import osmium
+    out = {}
+    fp = osmium.FileProcessor(str(path), osmium.osm.RELATION).with_filter(osmium.filter.KeyFilter(*PLACE_KEYS))
+    for r in fp:
+        tags = _tags(r)
+        if tags.get("type") in ("multipolygon", "boundary"):
+            continue                                   # an area: assembled by the area manager below
+        kind = place_kind(tags)
+        if kind:
+            out[r.id] = (tags, kind, [m.ref for m in r.members if m.type == "w"])
+    return out
+
+
+def _way_boxes(path, ids: set) -> dict:
+    import osmium
+    boxes = {}
+    for w in osmium.FileProcessor(str(path), osmium.osm.NODE | osmium.osm.WAY).with_locations().with_filter(osmium.filter.IdFilter(ids)):
+        if not w.is_way():
+            continue
+        pts = [(n.lat, n.lon) for n in w.nodes if n.location.valid()]
+        if pts:
+            boxes[w.id] = (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+    return boxes
+
+
 def scan(path: str | Path):
-    """Yield (kind, element) for every object of interest in one pass: kind is 'street', 'etymology' or 'place' (a way can be two of them)."""
+    """Yield (kind, element) for every object of interest: kind is 'street', 'etymology' or 'place' (a way can be two of them).
+    Objects without any key we use are dropped inside osmium (C++), so Python only sees the few percent that matter."""
     import osmium
     from osmium.geom import WKBFactory
     import shapely
 
     wkb = WKBFactory()
-    fp = osmium.FileProcessor(str(path), osmium.osm.NODE | osmium.osm.WAY | osmium.osm.AREA).with_locations().with_areas()
+    lines = _line_relations(path)
+    boxes = _way_boxes(path, {w for _, _, ws in lines.values() for w in ws})
+    for rid, (tags, kind, ways) in lines.items():
+        bs = [boxes[w] for w in ways if w in boxes]
+        if bs:                                         # Overpass's centre of a relation: the middle of the box around its members
+            yield "place", {"name": tags["name"], "kind": kind, "lat": round((min(b[0] for b in bs) + max(b[2] for b in bs)) / 2, 5),
+                            "lon": round((min(b[1] for b in bs) + max(b[3] for b in bs)) / 2, 5), "id": f"r{rid}"}
+    fp = (osmium.FileProcessor(str(path), osmium.osm.NODE | osmium.osm.WAY | osmium.osm.AREA).with_locations().with_areas()
+          .with_filter(osmium.filter.KeyFilter(*KEYS)))
     for o in fp:
         if o.is_area() and o.from_way():
             continue                                   # the way itself is handled as a way

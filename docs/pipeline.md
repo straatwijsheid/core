@@ -9,6 +9,18 @@ acquire  ->  wikidata  ->  reconcile  ->  themes  ->  reconcile  ->  rules (chec
                             streets       themes
 ```
 
+## OpenStreetMap from a Geofabrik extract (instead of Overpass)
+
+Overpass is the default. For one download a month and no rate limits, use an extract (straatwijsheid#40):
+
+```bash
+curl -L -o build/raw/geofabrik/netherlands-latest.osm.pbf https://download.geofabrik.de/europe/netherlands-latest.osm.pbf   # about 1.4 GB; noord-brabant-latest.osm.pbf is about 210 MB
+.venv/bin/python src/osm_extract.py scan build/raw/geofabrik/netherlands-latest.osm.pbf     # about a minute for Noord-Brabant
+# then set osm_source = "extract" in config.local.toml (or OSM_SOURCE=extract) and run the usual osm_etymology.py --fetch, osm_places.py --fetch, pipeline.py add
+```
+
+`scan` writes `build/raw/extract/` (streets, etymology-tagged ways, places, and `META.json` with the extract's data timestamp); the readers take their data from there with the same output as Overpass. The extract is a dated snapshot like every other OSM input. Extract files (`*.osm.pbf`) are git-ignored in both repositories and never committed or published. The first comparison on Noord-Brabant agreed with Overpass on 99.9% of street names; differences were OSM edits made between the two dates.
+
 ## The short version
 
 ```bash

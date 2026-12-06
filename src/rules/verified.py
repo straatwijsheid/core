@@ -49,6 +49,45 @@ def verify(row: dict, hits: list[dict]) -> tuple[str, dict | None]:
     return ("verified" if fits(row.get("subcategory"), found[0]) else "clash"), found[0]
 
 
+# Places (core#31 step 2). Search results for a place label are mostly not places: the street itself, a family name, a disambiguation page.
+NOT_A_PLACE = {"Q2175765", "Q55488", "Q928830", "Q79007", "Q101352", "Q202444", "Q4167410", "Q5", "Q13406463", "Q4167836", "Q11266439"}    # street, family name, given name, disambiguation, human, list, category, template
+STATION = {"Q2175765", "Q55488", "Q928830"}      # tram stop, railway station, metro station: named after the street, not the other way round
+STRUCTURE = {"Q41176", "Q751876", "Q1497375", "Q12292478", "Q615810", "Q160742", "Q1497364"} | STATION   # building, castle, estate, manor, monastery...: not a town or a region
+SETTLEMENT_SUBS = ("dutch_town", "foreign_town", "foreign_town_wwii", "dutch_east_indies", "south_africa", "dutch_region", "country")
+WATER = {"Q63565252", "Q2043393", "Q131681", "Q2697967", "Q1233637", "Q37901", "Q1210950", "Q4022", "Q355304", "Q47521", "Q12284", "Q23397", "Q3215290", "Q187971", "Q1233637", "Q39816", "Q3253281"}   # river, watercourse, stream, canal, lake, lagoon, creek...
+WATER_SUBS = ("river", "lake")
+NOT_PLACE_WORDS = re.compile(r"\b(company|band|album|film|song|club|ship|novel|species|genus|surname|politician|footballer|singer|series|television|software|brand|album)\b", re.I)
+
+
+def places_called(label: str, hits: list[dict]) -> list[dict]:
+    n = norm(label)
+    out = []
+    for h in hits:
+        p31 = set(h.get("p31") or [])
+        if p31 & NOT_A_PLACE or NOT_PLACE_WORDS.search(h.get("description") or ""):
+            continue
+        if n in {norm(x) for x in (h.get("names") or []) + [h.get("label")]}:
+            out.append(h)
+    return out
+
+
+def place_fits(sub, item: dict) -> bool:
+    p31 = set(item.get("p31") or [])
+    if sub in WATER_SUBS:
+        return bool(p31 & WATER)
+    return not p31 & WATER and not (sub in SETTLEMENT_SUBS and p31 & STRUCTURE)
+
+
+def verify_place(row: dict, hits: list[dict]) -> tuple[str, dict | None]:
+    found = places_called(row["entity_label"], hits)
+    if not found:
+        return "none", None
+    fitting = [h for h in found if place_fits(row.get("subcategory"), h)]      # several places of that name, one of our kind
+    if len(fitting) == 1:
+        return "verified", fitting[0]
+    return ("ambiguous", None) if fitting else ("clash", found[0])
+
+
 def propose(ctx: Context, cache: dict | None = None) -> list[Override]:
     if cache is None:
         cache = {}
@@ -58,13 +97,14 @@ def propose(ctx: Context, cache: dict | None = None) -> list[Override]:
                 cache[o["label"]] = o["hits"]
     out = []
     for r in ctx.final:
-        if r.get("category") != "person" or r.get("source") != "claude_knowledge" or not r.get("entity_label") or evidence_tier(r) != 2:
+        if r.get("category") not in ("person", "place") or r.get("source") != "claude_knowledge" or not r.get("entity_label") or evidence_tier(r) != 2:
             continue
-        status, item = verify(r, cache.get(r["entity_label"], []))
+        status, item = (verify if r["category"] == "person" else verify_place)(r, cache.get(r["entity_label"], []))
         if status != "verified":
             continue
-        out.append(Override(r["gemeente_code"], r["street"], "person", r.get("subcategory"), r["entity_label"], r.get("entity_description"), r.get("confidence") or 0.7,
+        who = "person" if r["category"] == "person" else "place"
+        out.append(Override(r["gemeente_code"], r["street"], r["category"], r.get("subcategory"), r["entity_label"], r.get("entity_description"), r.get("confidence") or 0.7,
                             source="wikidata", source_url=f"https://www.wikidata.org/wiki/{item['qid']}",
-                            notes=f"Verified: '{item['label']}' ({(item.get('description') or '').strip()[:60]}; {item.get('sitelinks') or 0} sitelinks) is the only person on Wikidata called "
+                            notes=f"Verified: '{item['label']}' ({(item.get('description') or '').strip()[:60]}; {item.get('sitelinks') or 0} sitelinks) is the only {who} on Wikidata called "
                                   f"'{r['entity_label']}'; the answer is unchanged", rule=RULE))
     return out

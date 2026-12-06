@@ -41,6 +41,17 @@ def test_a_namesake_of_no_known_type_does_not_verify_a_specific_answer():
     assert V.verify(row("x", "Icarus", sub="mythological_figure"), wrestler)[0] == "clash"
 
 
+def test_a_far_more_prominent_namesake_verifies_but_two_comparable_ones_do_not():
+    famous = [item("Q1", "Vincent van Gogh", [], [PAINTER], "Dutch painter"), item("Q2", "Vincent van Gogh", [], [PAINTER], "art dealer")]
+    famous[0]["sitelinks"], famous[1]["sitelinks"] = 268, 4
+    assert V.verify(row("x", "Vincent van Gogh", sub="artist_visual"), famous)[0] == "verified"
+    assert V.verify(row("x", "Vincent van Gogh", sub="artist_visual"), famous)[1]["qid"] == "Q1"
+    famous[1]["sitelinks"] = 100
+    assert V.verify(row("x", "Vincent van Gogh", sub="artist_visual"), famous)[0] == "ambiguous"
+    famous[0]["sitelinks"], famous[1]["sitelinks"] = 12, 0     # too little documentation to call it
+    assert V.verify(row("x", "Vincent van Gogh", sub="artist_visual"), famous)[0] == "ambiguous"
+
+
 def test_the_rule_keeps_the_answer_and_only_raises_its_evidence():
     cache = {"Jan Vermeer": [item("Q1", "Johannes Vermeer", ["Jan Vermeer"], [PAINTER], "Dutch painter")]}
     data = [row("Jan Vermeerstraat", "Jan Vermeer"), row("Hectorlaan", "Hector"), row("Vermeerweg", "Jan Vermeer", source="osm_etymology"), row("Parklaan", "Jan Vermeer", category="place")]

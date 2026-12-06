@@ -178,6 +178,29 @@ def disabled() -> dict:
     return json.loads(STATUS.read_text()).get("disabled", {}) if STATUS.exists() else {}
 
 
+TIER1_EXEMPT = ("stage_name_match", "wikidata_alias_match", "wikidata_finer_type", "wikidata_place_review", "unconfirmed_match", "hamlet_names", "corrections", "osm_etymology")
+
+
+def excluded_streets(n: str) -> dict:
+    return json.loads(EXCLUSIONS.read_text()).get(n, {}) if EXCLUSIONS.exists() else {}
+
+
+def layer_for(n: str, ctx, proposals, force: bool = False):
+    """The layer a rule's proposals make: (records, entries added, accepted entries it would answer differently). Apply never replaces a tier-1
+    street unless the rule is exempt or `force` is given; an append-only layer keeps every accepted entry as stored."""
+    layer = {}
+    for o in proposals:
+        cur = ctx.rows.get(o.key)
+        if cur is not None and not force and evidence_tier(cur) == 1 and n not in TIER1_EXEMPT:
+            continue
+        layer[o.key] = o.record()
+    new = list(layer.values())
+    added = differ = 0
+    if n in overrides.APPEND_ONLY:
+        new, added, differ = overrides.append_only(overrides.load_layer(n, disk=True), new)
+    return new, added, differ
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", action="store_true")
@@ -233,15 +256,8 @@ def main(argv=None):
         print(f"\n[{n}] proposes {len(proposals)}: {same} already in the data, {diff} would change")
         for e in examples:
             print("   ", e)
-        layer = {}
-        for o in proposals:
-            cur = ctx.rows.get(o.key)
-            if cur is not None and not a.force and evidence_tier(cur) == 1 and n not in ("stage_name_match", "wikidata_alias_match", "wikidata_finer_type", "wikidata_place_review", "unconfirmed_match", "hamlet_names", "corrections", "osm_etymology"):
-                continue
-            layer[o.key] = o.record()
-        new = list(layer.values())
+        new, added, differ = layer_for(n, ctx, proposals, a.force)
         if n in overrides.APPEND_ONLY:
-            new, added, differ = overrides.append_only(overrides.load_layer(n, disk=True), new)
             print(f"  accepted entries kept as they are: {len(new) - added}; proposals for streets without one: {added}; accepted entries this rule would answer differently today (kept): {differ}")
         change = overrides.diff(overrides.load_layer(n, disk=True), new)
         print(f"  layer {n}: {len(new)} entries; against the layer on disk: {change['added']} added, {change['removed']} removed, {change['changed']} changed, {change['unchanged']} unchanged")

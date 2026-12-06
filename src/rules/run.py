@@ -28,7 +28,7 @@ import config  # noqa: E402
 import gemeenten  # noqa: E402
 import overrides  # noqa: E402
 
-from rules import alias_match, audits, corrections, finer_type, stage_names, verified, directional, effects, hamlets, labels, osm, place_review, species, surnames, unconfirmed, vocabulary    # noqa: E402
+from rules import alias_match, audits, corrections, finer_type, stage_names, verified, directional, effects, hamlets, labels, osm, place_review, species, surnames, unconfirmed, vocabulary, osm_thing_link    # noqa: E402
 from rules.base import Context, Override                                               # noqa: E402
 from tiers import evidence_tier                                                               # noqa: E402
 
@@ -83,6 +83,11 @@ def rule_osm(ctx):
     return osm.propose(ctx, load())
 
 
+def rule_osm_thing_link(ctx):
+    from osm_etymology import load
+    return osm_thing_link.propose(ctx, load())
+
+
 def rule_osm_places(ctx):
     from rules import osm_places
     return osm_places.propose(ctx)
@@ -94,6 +99,7 @@ RULES = {
     "wikidata_verified": (verified.propose, "a tier-2 person or place answer whose label is exactly one human (or one place of our kind) on Wikidata -> the same answer verified (tier 1)"),
     "stage_name_match": (stage_names.propose, "one-word street name matched to a little-known person with the same one-word label (a stage name) -> a person, not identified"),
     "hamlet_names": (hamlets.propose, "street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings"),
+    "osm_thing_link": (rule_osm_thing_link, "a tier-2 thing whose street OpenStreetMap links to a Wikidata item -> the same answer verified (tier 1)"),
     "osm_places": (rule_osm_places, "street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2"),
     "name_resolver": (rule_name_resolver, "name-level resolver: kinds (and backed names) for streets at tiers 3-5, reviewed-safe changes only"),
     "corrections": (rule_corrections, "reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json"),

@@ -9,17 +9,18 @@ acquire  ->  wikidata  ->  reconcile  ->  themes  ->  reconcile  ->  rules (chec
                             streets       themes
 ```
 
-## OpenStreetMap from a Geofabrik extract (instead of Overpass)
+## OpenStreetMap comes from a Geofabrik extract (straatwijsheid#40)
 
-Overpass is the default. For one download a month and no rate limits, use an extract (straatwijsheid#40):
+Streets, etymology tags and named places are read from the Geofabrik extract of the Netherlands, not from Overpass queries: one download a month, no rate limits, the same for every gemeente. Overpass is still available (`osm_source = "overpass"`).
 
 ```bash
-curl -L -o build/raw/geofabrik/netherlands-latest.osm.pbf https://download.geofabrik.de/europe/netherlands-latest.osm.pbf   # about 1.4 GB; noord-brabant-latest.osm.pbf is about 210 MB
-.venv/bin/python src/osm_extract.py scan build/raw/geofabrik/netherlands-latest.osm.pbf     # about a minute for Noord-Brabant
-# then set osm_source = "extract" in config.local.toml (or OSM_SOURCE=extract) and run the usual osm_etymology.py --fetch, osm_places.py --fetch, pipeline.py add
+.venv/bin/python src/osm_refresh.py            # download the extract if Geofabrik has a newer one (about 1.4 GB), scan it (a few minutes), record the snapshots
+.venv/bin/python src/osm_refresh.py --check    # only say whether a newer one exists
 ```
 
-`scan` writes `build/raw/extract/` (streets, etymology-tagged ways, places, and `META.json` with the extract's data timestamp); the readers take their data from there with the same output as Overpass. The extract is a dated snapshot like every other OSM input. Extract files (`*.osm.pbf`) are git-ignored in both repositories and never committed or published. The first comparison on Noord-Brabant agreed with Overpass on 99.9% of street names; differences were OSM edits made between the two dates.
+`osm_refresh.py` writes `build/raw/extract/` (streets, etymology-tagged ways, places and `META.json` with the extract's data timestamp), then runs `osm_etymology.py --fetch` and `osm_places.py --fetch`, which record dated snapshots and write `build/output/OSM_CHANGES.md`. It does not rebuild the map: what the changes mean for the answers is the next step (#36). `python src/osm_extract.py scan FILE.osm.pbf` scans a file you have downloaded yourself. Etymology and places are kept for the gemeenten we have (their outlines plus about 2 km); the street list is cut to each gemeente's outline when it is acquired.
+
+Extract files (`*.osm.pbf`) are git-ignored in both repositories and never committed or published. On Noord-Brabant the extract agreed with Overpass on 99.9% of street names; the differences were OSM edits made between the two dates.
 
 ## The short version
 

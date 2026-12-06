@@ -137,7 +137,13 @@ def scan(path: str | Path):
             continue
         kind = place_kind(tags)                         # a relation (multipolygon or boundary), seen as an area
         if kind:
-            minx, miny, maxx, maxy = shapely.from_wkb(wkb.create_multipolygon(o)).bounds
+            try:
+                minx, miny, maxx, maxy = shapely.from_wkb(wkb.create_multipolygon(o)).bounds
+            except RuntimeError:                       # an invalid area (a self-intersecting multipolygon): fall back to the box around its outer rings
+                pts = [(n.lon, n.lat) for ring in o.outer_rings() for n in ring if n.location.valid()]
+                if not pts:
+                    continue
+                minx, miny, maxx, maxy = min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)
             yield "place", {"name": tags["name"], "kind": kind, "lat": round((miny + maxy) / 2, 5), "lon": round((minx + maxx) / 2, 5), "id": f"r{o.orig_id()}"}
 
 
@@ -177,12 +183,36 @@ def load_streets():
             yield json.loads(line)
 
 
-def load_etymology() -> list[dict]:
-    return json.loads(_need("etymology.json").read_text())
+def region():
+    """Where we work: the outlines of the gemeenten fetched so far (build/raw/buurten_*.geojson), buffered by about 2 km so that features just
+    across a border still count. None when nothing is fetched yet (then everything is kept). An extract covers the whole country; a snapshot,
+    and the changes report built from it, should cover only the gemeenten we classify."""
+    import geopandas as gpd
+    from shapely.prepared import prep
+    files = sorted(config.RAW.glob("buurten_*.geojson"))
+    if not files:
+        return None
+    shapes = [gpd.read_file(f).to_crs("EPSG:4326").geometry.union_all() for f in files]
+    from shapely.ops import unary_union
+    return prep(unary_union(shapes).buffer(0.02))
 
 
-def load_places() -> list[dict]:
-    return json.loads(_need("places.json").read_text())
+def load_etymology(in_region: bool = True) -> list[dict]:
+    ways = json.loads(_need("etymology.json").read_text())
+    reg = region() if in_region else None
+    if reg is None:
+        return ways
+    from shapely.geometry import Point
+    return [w for w in ways if reg.contains(Point(w["center"]["lon"], w["center"]["lat"]))]
+
+
+def load_places(in_region: bool = True) -> list[dict]:
+    places = json.loads(_need("places.json").read_text())
+    reg = region() if in_region else None
+    if reg is None:
+        return places
+    from shapely.geometry import Point
+    return [p for p in places if reg.contains(Point(p["lon"], p["lat"]))]
 
 
 def write(path: str | Path, out: str | Path) -> dict:

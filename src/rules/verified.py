@@ -3,7 +3,8 @@
 A tier-2 answer says who a street is named after from general knowledge ("Queen Juliana", "Johannes Vermeer"). This rule looks the *label* up on
 Wikidata (`python src/wikidata_labels.py person`, build/enriched/wikidata_label_candidates.jsonl) and verifies the answer when:
 
-* exactly one **human** among the first ten search results has that label or an alias (no other person the label could mean), and
+* exactly one **human** among the first ten search results has that label or an alias (no other person the label could mean), or one has at least
+  `MIN_SITELINKS` Wikipedia sites and `MIN_RATIO` times as many as every other (a famous person and a relative or namesake: Vincent van Gogh, not his uncle), and
 * the item's finer type (`person_kind`, the same function as the other paths) agrees with ours, unless ours is "other" or unspecified. A finer type of "other" on Wikidata's side does not agree: a lone modern namesake (a wrestler called Icarus, a darts player called Titan) must not verify a myth or a priest.
 
 The answer does not change: same person, label and finer type. Only its evidence does (source Wikidata, tier 1), with the item linked. As for
@@ -39,13 +40,26 @@ def fits(sub, item: dict) -> bool:
     return sub in VAGUE or theirs == sub or {sub, theirs} <= {"scientist", "scientist_physician", "physician_medical", "engineer"}
 
 
+MIN_SITELINKS = 20      # a person this widely documented...
+MIN_RATIO = 5.0         # ...and this much more than every other human of the label is the one a street means (Van Gogh, not his uncle)
+
+
+def dominant(found: list[dict]) -> dict | None:
+    """The one human of several with the label who is far more prominent than all the others, else None."""
+    ranked = sorted(found, key=lambda h: -(h.get("sitelinks") or 0))
+    top, second = (ranked[0].get("sitelinks") or 0), (ranked[1].get("sitelinks") or 0)
+    return ranked[0] if top >= MIN_SITELINKS and top >= MIN_RATIO * max(second, 1) else None
+
+
 def verify(row: dict, hits: list[dict]) -> tuple[str, dict | None]:
     """('verified', item) | ('ambiguous', None) | ('clash', item) | ('none', None)."""
     found = humans_called(row["entity_label"], hits)
     if not found:
         return "none", None
     if len(found) > 1:
-        return "ambiguous", None
+        found = [dominant(found)] if dominant(found) else []
+        if not found:
+            return "ambiguous", None
     return ("verified" if fits(row.get("subcategory"), found[0]) else "clash"), found[0]
 
 
@@ -103,8 +117,9 @@ def propose(ctx: Context, cache: dict | None = None) -> list[Override]:
         if status != "verified":
             continue
         who = "person" if r["category"] == "person" else "place"
+        only = "the only" if len(humans_called(r["entity_label"], cache.get(r["entity_label"], []))) <= 1 or who == "place" else "by far the most prominent"
         out.append(Override(r["gemeente_code"], r["street"], r["category"], r.get("subcategory"), r["entity_label"], r.get("entity_description"), r.get("confidence") or 0.7,
                             source="wikidata", source_url=f"https://www.wikidata.org/wiki/{item['qid']}",
-                            notes=f"Verified: '{item['label']}' ({(item.get('description') or '').strip()[:60]}; {item.get('sitelinks') or 0} sitelinks) is the only {who} on Wikidata called "
+                            notes=f"Verified: '{item['label']}' ({(item.get('description') or '').strip()[:60]}; {item.get('sitelinks') or 0} sitelinks) is {only} {who} on Wikidata called "
                                   f"'{r['entity_label']}'; the answer is unchanged", rule=RULE))
     return out

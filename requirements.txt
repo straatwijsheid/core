@@ -6,3 +6,4 @@ shapely>=2.1.2
 numpy>=2.5.3
 pandas>=3.0.6
 requests>=2.34.2      # Wikidata and PDOK/CBS requests
+osmium>=4.3.2         # reads OpenStreetMap extracts (.osm.pbf) for osm_source = extract (src/osm_extract.py)

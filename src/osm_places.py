@@ -29,7 +29,18 @@ QUERY = """[out:json][timeout:300];area["ISO3166-2"="NL-NB"]->.a;
 out tags center;"""
 
 
+def fetch_from_extract():
+    import osm_extract
+    import snapshots
+    out = osm_extract.load_places()
+    RAW.write_text(json.dumps(out, ensure_ascii=False))
+    e = snapshots.record("osm_places", RAW, osm_extract.describe() + ": named places, water, parks, reserves", rows=len(out))
+    print(f"wrote {config.rel(RAW)} ({len(out)} features from the extract; snapshot {e['fetched_at']}, sha {e['sha256'][:10]})")
+
+
 def fetch():
+    if config.OSM_SOURCE == "extract":
+        return fetch_from_extract()
     for attempt in range(8):
         r = requests.post(OVERPASS, data={"data": QUERY}, headers=UA, timeout=400)
         if r.status_code == 200:

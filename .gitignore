@@ -13,3 +13,10 @@ scripts/legacy/
 
 # the knowledge repository is checked out here (pipeline.py bootstrap)
 /knowledge/
+
+# OpenStreetMap extracts (Geofabrik .osm.pbf and the scans of them): large, ODbL-licensed source data, never committed anywhere in the repository
+*.osm.pbf
+*.pbf
+*.osm.bz2
+*.osc.gz
+/extract/

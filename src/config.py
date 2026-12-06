@@ -9,6 +9,8 @@ personal details such as the Wikidata contact) > default. `config.example.toml` 
   knowledge repo     STREETS_KNOWLEDGE_REPO  knowledge_repo          https://github.com/straatwijsheid/knowledge.git
   Wikidata contact   WIKIDATA_CONTACT        wikidata_contact        (none: lookups work but are throttled harder)
   Overpass URL       OVERPASS_URL            overpass_url            https://overpass-api.de/api/interpreter
+  OSM source         OSM_SOURCE              osm_source              overpass   (`extract`: read streets, etymology and places from the Geofabrik extract scanned by osm_extract.py)
+  OSM extract dir    OSM_EXTRACT_DIR         osm_extract_dir         <build>/raw/extract
   help/guide page    GUIDE_URL               guide_url               https://straatwijsheid.nl/meedoen/   (linked from the map and from every review sheet)
   map opens on       MAP_DEFAULT_GEMEENTE    map_default_gemeente    Eindhoven   (a gemeente name or CBS code; if unknown, all are shown)
   basemap tile URL   TILE_URL                tile_url                https://tile.openstreetmap.org/{z}/{x}/{y}.png   (TILE_ATTRIBUTION / tile_attribution: the credit the provider requires)
@@ -59,6 +61,10 @@ TILE_URL = setting("TILE_URL", "tile_url", "https://tile.openstreetmap.org/{z}/{
 TILE_ATTRIBUTION = setting("TILE_ATTRIBUTION", "tile_attribution", '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors')
 
 RAW, ENRICHED, OUTPUT, CACHE, NAMES = (BUILD_DIR / d for d in ("raw", "enriched", "output", "cache", "names"))
+OSM_SOURCE = setting("OSM_SOURCE", "osm_source", "overpass")        # "overpass" (queries) or "extract" (a Geofabrik .osm.pbf scanned by osm_extract.py)
+OSM_EXTRACT_DIR = _dir(setting("OSM_EXTRACT_DIR", "osm_extract_dir")) or RAW / "extract"
+if OSM_SOURCE not in ("overpass", "extract"):
+    raise SystemExit(f"osm_source must be 'overpass' or 'extract', not {OSM_SOURCE!r}")
 
 
 def rel(path) -> str:

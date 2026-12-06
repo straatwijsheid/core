@@ -100,7 +100,11 @@ def fetch():
     since the previous snapshot (osm_changes.py). Contributor names are dropped; way version and timestamp are kept."""
     import osm_changes
     import snapshots
-    for attempt in range(5):
+    source, query = "Overpass: named highways with etymology/wikidata tags, Noord-Brabant", QUERY
+    if config.OSM_SOURCE == "extract":
+        import osm_extract
+        els, source, query = osm_extract.load_etymology(), osm_extract.describe() + ": named highways with etymology/wikidata tags", None
+    for attempt in range(0 if config.OSM_SOURCE == "extract" else 5):
         try:
             r = requests.post(OVERPASS, data={"data": QUERY}, headers=UA, timeout=400)
             r.raise_for_status()
@@ -110,13 +114,14 @@ def fetch():
             print(f"overpass attempt {attempt + 1} failed: {str(e)[:80]}")
             time.sleep(10 * (attempt + 1))
     else:
-        sys.exit("Overpass unreachable; try again later (or another endpoint / VPN)")
+        if config.OSM_SOURCE != "extract":
+            sys.exit("Overpass unreachable; try again later (or another endpoint / VPN)")
     for e in els:
         e.pop("user", None)
         e.pop("uid", None)
     old_sha = snapshots.history("osm_etymology_ways")[-1]["sha256"] if snapshots.history("osm_etymology_ways") else None
     RAW.write_text(json.dumps(els, ensure_ascii=False))
-    entry = snapshots.record("osm_etymology_ways", RAW, "Overpass: named highways with etymology/wikidata tags, Noord-Brabant", query=QUERY, rows=len(els))
+    entry = snapshots.record("osm_etymology_ways", RAW, source, query=query, rows=len(els))
     print(f"fetched {len(els)} ways -> {config.rel(RAW)} (snapshot {entry['fetched_at']}, sha {entry['sha256'][:10]})")
     prev = snapshots.previous_archive("osm_etymology_ways", entry["sha256"])
     prev_at = next((h["fetched_at"] for h in snapshots.history("osm_etymology_ways") if h["archive"] and prev and config.rel(prev) == h["archive"]), None)

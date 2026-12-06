@@ -29,8 +29,25 @@ def way_class(highway: str) -> str:
     return "planned" if highway == "construction" else "path" if highway in PATHS else "street"
 
 
+_EXTRACT = None
+
+
+def _extract_ways(bbox) -> list[dict]:
+    """The same ways from the Geofabrik extract (osm_extract.py): read once per process, then filtered by box (any point of a way inside the box)."""
+    global _EXTRACT
+    if _EXTRACT is None:
+        import osm_extract
+        _EXTRACT = [((min(p["lat"] for p in w["geometry"]), min(p["lon"] for p in w["geometry"]), max(p["lat"] for p in w["geometry"]), max(p["lon"] for p in w["geometry"])), w)
+                    for w in osm_extract.load_streets()]
+    s, w, n, e = bbox
+    return [el for (a, b, c, d), el in _EXTRACT if a <= n and c >= s and b <= e and d >= w]
+
+
 def fetch_ways(bbox, retries=6) -> list[dict]:
-    """Named highway ways with geometry inside a (south, west, north, east) box. Overpass is often busy: retries with growing pauses."""
+    """Named highway ways with geometry inside a (south, west, north, east) box. Overpass is often busy: retries with growing pauses.
+    With `osm_source = extract` they come from the Geofabrik extract instead (osm_extract.py), with no network."""
+    if config.OSM_SOURCE == "extract":
+        return _extract_ways(bbox)
     s, w, n, e = bbox
     # (area.nl): only ways inside the Netherlands. CBS outlines of Baarle-Nassau contain the Belgian Baarle-Hertog enclaves, and border gemeenten
     # reach into Belgium/Germany in the bbox; without this filter those streets would be counted as Dutch.

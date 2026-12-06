@@ -21,3 +21,8 @@
 
 # An Overpass mirror, if the default is busy.
 # overpass_url = "https://overpass-api.de/api/interpreter"
+
+# Where OpenStreetMap data comes from: "overpass" (queries, the default) or "extract" (a Geofabrik .osm.pbf scanned once by
+# `python src/osm_extract.py scan FILE.osm.pbf`; no rate limits, one download a month).
+# osm_source = "overpass"
+# osm_extract_dir = "build/raw/extract"

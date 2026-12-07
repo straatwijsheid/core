@@ -24,10 +24,11 @@ TEMPLATES = map_page.TEMPLATES / "gl"
 SITE_DIR = "maplibre"                 # under config.OUTPUT
 
 
-def page(registry: list[dict], render: dict, initial: list[str], archive: str, provenance_line: str) -> str:
-    """The page with its placeholders filled. `archive` is the tile file's path relative to the page."""
+def page(registry: list[dict], render: dict, initial: list[str], archive: str, archive_bytes: int, provenance_line: str) -> str:
+    """The page with its placeholders filled. `archive` is the tile file's path relative to the page, `archive_bytes` its size, by which
+    the page knows that the file it is reading is still the one it was built with."""
     settings = {"gemeenten": [{k: g[k] for k in ("id", "name", "streets", "bounds", "rv") if k in g} for g in registry],
-                "initial": initial, "archive": archive, "streetZoom": tiles.STREET_ZOOM,
+                "initial": initial, "archive": archive, "archiveBytes": archive_bytes, "streetZoom": tiles.STREET_ZOOM,
                 "basemap": {"url": config.TILE_URL, "credit": config.TILE_ATTRIBUTION},
                 **{k: render[k] for k in ("basis", "tiers", "unresolved", "sheetBase", "formUrl")}}
     # "</" cannot appear inside the inline JSON, or a name could end the script element
@@ -56,5 +57,5 @@ def build(feats: dict, bfeats: dict, registry: list[dict], render: dict, initial
     prov = config.OUTPUT / "PROVENANCE.json"
     if prov.exists():
         shutil.copy(prov, site / "PROVENANCE.json")
-    (site / "index.html").write_text(page(registry, render, initial, f"tiles/{tiles.versioned(archive)}", provenance_line), encoding="utf-8")
+    (site / "index.html").write_text(page(registry, render, initial, f"tiles/{tiles.versioned(archive)}", archive.stat().st_size, provenance_line), encoding="utf-8")
     return site

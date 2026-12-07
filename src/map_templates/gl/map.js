@@ -11,6 +11,29 @@ if (!document.createElement("canvas").getContext("webgl2")) {
 const pm = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", pm.tile);
 const tilesUrl = new URL(reg.archive, location.href).href;
+
+function showError(text) {
+  const box = document.getElementById("sw-error");
+  if (!box.hidden) return;                       // the first message stands: it is the more specific one
+  if (text) document.getElementById("sw-error-text").textContent = text;
+  box.hidden = false;
+}
+// The archive is read with our own range requests, not the library's FetchSource: that one compares ETags, and the host's cache
+// nodes give different ETags for one unchanged file. What tells a different build apart here is the file's size, which the page knows.
+// Chrome on Windows is kept from caching the ranges, as the library does for it.
+const noStore = /Windows/.test(navigator.userAgent) && /Chrome|Edg/.test(navigator.userAgent);
+pm.add(new pmtiles.PMTiles({
+  getKey: () => tilesUrl,
+  async getBytes(offset, length, signal) {
+    const r = await fetch(tilesUrl, {signal, cache: noStore ? "no-store" : "default", headers: {Range: `bytes=${offset}-${offset + length - 1}`}});
+    if (r.status !== 206) throw new Error(`street data: HTTP ${r.status}`);
+    if (Number((r.headers.get("Content-Range") || "").split("/")[1]) !== reg.archiveBytes) {
+      showError("The map has been updated since this page was loaded.");
+      throw new Error("street data: a different build");
+    }
+    return {data: await r.arrayBuffer()};
+  }
+}));
 const esc = t => String(t).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
 const known = new Set(reg.gemeenten.map(g => g.id));
@@ -35,7 +58,7 @@ map.addControl(new maplibregl.NavigationControl({showCompass: false}), "bottom-r
 // never an empty map without a word: say so when the street data fails (basemap tile failures are left alone)
 map.on("error", e => {
   console.error(e.error || e);
-  if (e.sourceId === "sw") document.getElementById("sw-error").hidden = false;
+  if (e.sourceId === "sw") showError();
 });
 document.getElementById("sw-reload").addEventListener("click", () => location.reload());
 

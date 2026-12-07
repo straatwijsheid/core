@@ -52,8 +52,8 @@ ARCHIVE = "map.pmtiles"
 def versioned(archive: Path) -> str:
     """The archive's address for the page: its fixed name plus its content hash as a query the host ignores. A new page gets a new
     address, so nothing cached for an older archive is reused; an old page (cached, or left open across a deploy) still finds a file,
-    and the PMTiles library sees the changed ETag and reads its directory again. (A hash in the file name instead left such pages with
-    a 404 and an empty map.)"""
+    sees by its size that it is a different build and says so. (A hash in the file name instead left such pages with a 404 and an
+    empty map.)"""
     return f"{archive.name}?v={hashlib.sha256(archive.read_bytes()).hexdigest()[:12]}"
 
 

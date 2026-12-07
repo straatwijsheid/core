@@ -3,7 +3,6 @@
 html, body { margin: 0; height: 100%; }
 #map { position: absolute; inset: 0; }
 .maplibregl-map, .maplibregl-map button { font-family: var(--sw-font-body); }
-#gm-search { display: none; }                                   /* search comes with phase 3 */
 
 /* popups (click) and tooltips (hover) */
 .maplibregl-popup { z-index: 920; }

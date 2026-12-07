@@ -29,25 +29,37 @@ function showError(text) {
 // nodes give different ETags for one unchanged file. What tells a different build apart here is the file's size, which the page knows.
 // Chrome on Windows is kept from caching the ranges, as the library does for it.
 const noStore = /Windows/.test(navigator.userAgent) && /Chrome|Edg/.test(navigator.userAgent);
-// A 200 instead of the asked-for part can come from the browser's own cache: it asks "only if unchanged", and a cache node with
-// another ETag answers with the whole file. Ask once more past the cache before giving up.
+// A request that fails (when sent or while the answer is read), or comes back as the whole file (200) instead of the asked-for part,
+// is made once more past the browser's cache before giving up: the cache holds parts of the file and asks "only if unchanged",
+// and after a deploy, or from a cache node with another ETag, the answer may not fit what it holds. A request the map itself
+// dropped is not repeated.
 async function readRange(url, range, signal, cache) {
-  const ask = how => fetch(url, {signal, cache: how, headers: {Range: range}});
-  const r = await ask(cache);
-  if (r.status === 206 || cache === "no-store") return r;
-  if (r.body) r.body.cancel();
-  return ask("no-store");
+  const ask = async how => {
+    const r = await fetch(url, {signal, cache: how, headers: {Range: range}});
+    if (r.status !== 206) {
+      if (r.body) r.body.cancel();
+      return {status: r.status};
+    }
+    return {status: 206, total: Number((r.headers.get("Content-Range") || "").split("/")[1]), data: await r.arrayBuffer()};
+  };
+  const first = await ask(cache).catch(async e => {
+    if (signal && signal.aborted) throw e;
+    console.warn(`street data ${range}: ${e.message}; asking again`);
+    await new Promise(done => setTimeout(done, 500));
+    return ask("no-store");
+  });
+  return first.status === 206 || cache === "no-store" ? first : ask("no-store");
 }
 pm.add(new pmtiles.PMTiles({
   getKey: () => tilesUrl,
   async getBytes(offset, length, signal) {
     const r = await readRange(tilesUrl, `bytes=${offset}-${offset + length - 1}`, signal, noStore ? "no-store" : "default");
     if (r.status !== 206) throw new Error(`street data: HTTP ${r.status}`);
-    if (Number((r.headers.get("Content-Range") || "").split("/")[1]) !== R.archiveBytes) {
+    if (r.total !== R.archiveBytes) {
       showError("The map has been updated since this page was loaded.");
       throw new Error("street data: a different build");
     }
-    return {data: await r.arrayBuffer()};
+    return {data: r.data};
   }
 }));
 
@@ -94,12 +106,18 @@ const map = new maplibregl.Map({
       buurtLayer("buurt-line", "line", {filter: ["has", "t"], paint: {"line-color": ["get", "c"], "line-width": 1}}),
       buurtLayer("buurt-line-none", "line", {filter: ["!", ["has", "t"]], paint: {"line-color": "#6b7280", "line-width": 1, "line-dasharray": [4, 4]}}),
       ...streetLayers,
+      {id: "found", type: "line", source: "sw", "source-layer": "streets", filter: ["==", ["get", "gm"], ""],   // the street a search led to
+       paint: {"line-color": "#facc15", "line-width": 7, "line-opacity": 0.9}},
     ],
   },
 });
 map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
-map.addControl(new maplibregl.AttributionControl({compact: false}), "bottom-right");
+// ?embed=1 is for a page that shows the map in a frame. MapLibre cleans the attribution's HTML (an id does not survive), so the
+// link is found again by its text.
+const EMBED = params.get("embed") === "1", FULL_MAP = "Open full map";
+map.addControl(new maplibregl.AttributionControl({compact: false,
+  customAttribution: EMBED ? `<a href="${esc(location.pathname)}" target="_blank" rel="noopener">${FULL_MAP}</a>` : undefined}), "bottom-right");
 map.addControl(new maplibregl.NavigationControl({showCompass: false}), "bottom-right");
 // never an empty map without a word: say so when the street data fails (basemap tile failures are left alone)
 map.on("error", e => {
@@ -258,9 +276,9 @@ const asStreet = f => ({properties: {...f.properties, g: f.properties.gm}});    
 const tip = new maplibregl.Popup({closeButton: false, closeOnClick: false, focusAfterOpen: false, className: "street-tip", maxWidth: "340px", offset: 10});
 let popup = null;
 function closePopup() { if (popup) { popup.remove(); popup = null; } }
-function openPopup(at, html) {
+function openPopup(at, html, options) {
   closePopup(); tip.remove();
-  popup = new maplibregl.Popup({maxWidth: "320px", focusAfterOpen: false}).setLngLat(at).setHTML(html).addTo(map);
+  popup = new maplibregl.Popup({maxWidth: "320px", focusAfterOpen: false, ...options}).setLngLat(at).setHTML(html).addTo(map);
 }
 function buurtTip(p) {
   const text = p.t !== undefined ? `${esc(p.n)}: ${esc(p.t)}`
@@ -279,7 +297,7 @@ map.on("mousemove", e => {
 map.on("mouseout", () => tip.remove());
 map.on("movestart", () => tip.remove());
 map.on("click", e => {
-  closePanels(); closeTap(); tip.remove();
+  closePanels(); closeTap(); tip.remove(); clearFound();
   const street = streetAt(e.point);
   if (street) return openPopup(e.lngLat, tpl(asStreet(street)));
   closePopup();
@@ -288,6 +306,128 @@ map.on("click", e => {
   if (on[p.gm] === false) return pointer === "mouse" ? addGemeente(p.gm) : showTap(p);
   if (p.t !== undefined) openPopup(e.lngLat, `<b>${esc(p.n)}</b> (${esc(p.w)})<br>${esc(p.t)}<br>confidence: ${esc(p.f)}`);
 });
+
+// ---- search: gemeente (from the settings), buurt and street (the index is read the first time the box is used) ----------
+// An index row is [name, gemeente id, south, west, north, east(, way class)].
+let index = null, indexLoading = false, hits = [], act = -1;
+const qbox = $("gm-q"), results = $("gm-results");
+const note = text => { results.innerHTML = `<div class="gm-none">${text}</div>`; hint(); };
+async function loadSearch() {
+  if (index || indexLoading) return;
+  indexLoading = true;
+  try {
+    const r = await fetch(R.search);
+    if (!r.ok) throw new Error(`search index: HTTP ${r.status}`);
+    const data = await r.json();
+    for (const row of [...data.s, ...data.b]) row.f = fold(row[0]);
+    index = data;
+    runSearch();
+  } catch (e) {
+    console.error(e);
+    note("search index failed to load");
+  }
+  indexLoading = false;                           // after a failure the next keystroke tries again
+}
+// prefix matches first, then matches inside a word; shorter names first within each
+function find(list, q, max, name) {
+  const first = [], inside = [];
+  for (const item of list) {
+    const k = name(item).indexOf(q);
+    if (k === 0) first.push(item); else if (k > 0) inside.push(item);
+  }
+  const shorter = (a, b) => name(a).length - name(b).length;
+  return [...first.sort(shorter), ...inside.sort(shorter)].slice(0, max);
+}
+const rowBounds = r => [[r[3], r[2]], [r[5], r[4]]];
+const where = r => `<small>${esc(byId(r[1]).name)}${r[6] === "p" ? ", path" : r[6] === "c" ? ", under construction" : ""}</small>`;
+function runSearch() {
+  const q = fold(qbox.value.trim());
+  hits = []; act = -1;
+  if (q.length < 2) { results.innerHTML = ""; return hint(); }
+  if (!index) { note("loading…"); return loadSearch(); }
+  for (const g of find(G, q, 5, g => fold(g.name))) hits.push({kind: "Gemeente", label: esc(g.name), g: g.id, bounds: boundsOf([g])});
+  for (const r of find(index.b, q, 8, r => r.f)) hits.push({kind: "Buurt", label: `${esc(r[0])} ${where(r)}`, g: r[1], bounds: rowBounds(r)});
+  for (const r of find(index.s, q, 12, r => r.f)) hits.push({kind: "Street", label: `${esc(r[0])} ${where(r)}`, g: r[1], name: r[0], way: r[6], bounds: rowBounds(r)});
+  let html = "", last = "";
+  hits.forEach((x, i) => {
+    if (x.kind !== last) { html += `<div class="gm-grp">${x.kind}</div>`; last = x.kind; }
+    html += `<div class="gm-hit" data-i="${i}">${x.label}</div>`;
+  });
+  if (!html) return note("nothing found");
+  results.innerHTML = html;
+  hint();                                         // on a phone the hint sits under the card, which just changed height
+}
+
+// the found street is drawn over in yellow and its popup opens once its tile has arrived
+let waiting = null;
+function clearFound() {
+  if (waiting) { map.off("render", waiting); waiting = null; }
+  if (ready) map.setFilter("found", ["==", ["get", "gm"], ""]);
+}
+function showFound(x) {
+  const filter = ["all", ["==", ["get", "gm"], x.g], ["==", ["get", "n"], x.name], x.way ? ["==", ["get", "w"], x.way] : ["!", ["has", "w"]]];
+  if (ready) map.setFilter("found", filter);
+  const at = new maplibregl.LngLatBounds(x.bounds[0], x.bounds[1]).getCenter();
+  waiting = () => {
+    const f = map.querySourceFeatures("sw", {sourceLayer: "streets", filter})[0];
+    if (!f) return;
+    map.off("render", waiting); waiting = null;
+    openPopup(at, tpl(asStreet(f)), narrow.matches ? {anchor: "top"} : {});   // on a phone the card is above: open downwards
+  };
+  map.on("render", waiting);
+  map.triggerRepaint();
+}
+function setLayer(name, show) {
+  layers[name] = show;
+  all(`.ly-check[data-l="${name}"]`).forEach(c => { c.checked = show; });
+}
+function go(x) {
+  clearFound(); closeTap(); closePanels(); closePopup();
+  on[x.g] = true; sync();                         // the result's gemeente joins those shown ("only" in the list replaces)
+  if (x.kind === "Buurt") setLayer("buurten", true);
+  if (x.kind === "Street") setLayer(Object.keys(PARTS).find(k => PARTS[k] === x.way), true);   // a found street is always shown
+  results.innerHTML = "";
+  if (x.kind === "Gemeente") qbox.value = "";
+  apply(false);
+  if (narrow.matches) qbox.blur();                // puts the phone keyboard away
+  const [left, top] = clearOfCard();
+  // one zoom level less than the Leaflet page's numbers: MapLibre counts tiles of twice the size
+  const camera = map.cameraForBounds(x.bounds, {padding: {left: left + 30, top: top + 30, right: 40, bottom: 60}, maxZoom: x.kind === "Street" ? 16 : 14});
+  if (!camera) return;
+  camera.zoom = Math.max(camera.zoom, STREET_ZOOM);   // never so far out that the streets are not drawn (a long street, a large gemeente)
+  map.easeTo(camera);
+  if (x.kind === "Street") showFound(x);
+}
+qbox.addEventListener("focus", loadSearch);
+qbox.addEventListener("input", runSearch);
+qbox.addEventListener("keydown", e => {
+  const items = results.querySelectorAll(".gm-hit");
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (!items.length) return;
+    act = (act + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+    items.forEach((item, i) => item.classList.toggle("act", i === act));
+    items[act].scrollIntoView({block: "nearest"});
+  } else if (e.key === "Enter" && hits.length) {
+    e.preventDefault();
+    go(hits[Math.max(act, 0)]);
+  } else if (e.key === "Escape") {
+    qbox.value = ""; results.innerHTML = ""; clearFound(); hint();
+  }
+});
+results.addEventListener("click", e => {
+  const el = e.target.closest(".gm-hit");
+  if (el) go(hits[Number(el.dataset.i)]);
+});
+
+if (EMBED) {
+  document.body.classList.add("sw-embed");
+  $("sw-home").target = "_blank";                 // not inside the frame
+  map.getContainer().addEventListener("click", e => {       // the full map opens with the same gemeenten
+    const a = e.target.closest(".maplibregl-ctrl-attrib a");
+    if (a && a.textContent === FULL_MAP) a.href = location.pathname + (recent.length ? "?g=" + recent.join(",") : "");
+  }, true);
+}
 
 // ---- start -----------------------------------------------------------------------------------------------------------
 const foot = document.querySelector(".sw-foot");

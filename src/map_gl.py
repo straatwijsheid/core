@@ -2,6 +2,7 @@
 
   index.html            the page: markup, style and script from src/map_templates/gl/, with its settings inline
   tiles/map.pmtiles     streets and buurten (tiles.py); the page asks for it with ?v=<content hash>
+  data/search.json      names and bounds for the search box, read when it is first used
   assets/vendor/        MapLibre GL JS and PMTiles at pinned versions, with their licences (src/map_vendor/)
   assets/fonts/         the fonts the stylesheet asks for
   data/lookup/          the name lists the website's contribution form reads (unchanged contract)
@@ -10,6 +11,7 @@
 It needs a web server that answers range requests (src/serve.py locally), so unlike the Leaflet map it cannot be opened from disk."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -25,11 +27,24 @@ TEMPLATES = map_page.TEMPLATES / "gl"
 SITE_DIR = "maplibre"                 # under config.OUTPUT
 
 
-def page(registry: list[dict], render: dict, initial: list[str], archive: str, archive_bytes: int, provenance_line: str) -> str:
+def search_json(data_dir: Path, to: Path) -> str:
+    """Writes the Leaflet page's search index (data/search.js, from write_data) as plain JSON: this page reads it with fetch, and the
+    host compresses it on the way. Returns the address the page asks for it with."""
+    script, prefix = (data_dir / "search.js").read_text(encoding="utf-8"), "window.GM_SEARCH="
+    if not script.startswith(prefix):
+        raise SystemExit(f"{data_dir / 'search.js'} does not start with {prefix}")
+    text = script[len(prefix):].rstrip().rstrip(";")
+    to.parent.mkdir(parents=True, exist_ok=True)
+    to.write_text(text, encoding="utf-8")
+    return f"data/{to.name}?v={hashlib.sha256(text.encode('utf-8')).hexdigest()[:12]}"
+
+
+def page(registry: list[dict], render: dict, initial: list[str], archive: str, archive_bytes: int, search: str, provenance_line: str) -> str:
     """The page with its placeholders filled. `archive` is the tile file's path relative to the page, `archive_bytes` its size, by which
     the page knows that the file it is reading is still the one it was built with."""
     settings = {"gemeenten": [{k: g[k] for k in ("id", "name", "streets", "bounds", "rv") if k in g} for g in registry],
                 "initial": initial, "archive": archive, "archiveBytes": archive_bytes, "streetZoom": tiles.STREET_ZOOM,
+                "search": search,
                 "basemap": {"url": config.TILE_URL, "credit": config.TILE_ATTRIBUTION},
                 **{k: render[k] for k in ("basis", "tiers", "unresolved", "sheetBase", "formUrl")}}
     # "</" cannot appear inside the inline JSON, or a name could end the script element
@@ -54,8 +69,9 @@ def build(feats: dict, bfeats: dict, registry: list[dict], render: dict, initial
     shutil.copytree(VENDOR, site / "assets" / "vendor")
     shutil.copytree(map_page.DESIGN / "fonts", site / "assets" / "fonts")
     shutil.copytree(config.OUTPUT / "data" / "lookup", site / "data" / "lookup")
+    search = search_json(config.OUTPUT / "data", site / "data" / "search.json")
     prov = config.OUTPUT / "PROVENANCE.json"
     if prov.exists():
         shutil.copy(prov, site / "PROVENANCE.json")
-    (site / "index.html").write_text(page(registry, render, initial, f"tiles/{tiles.versioned(archive)}", archive.stat().st_size, provenance_line), encoding="utf-8")
+    (site / "index.html").write_text(page(registry, render, initial, f"tiles/{tiles.versioned(archive)}", archive.stat().st_size, search, provenance_line), encoding="utf-8")
     return site

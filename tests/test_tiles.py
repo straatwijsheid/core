@@ -40,12 +40,12 @@ with tempfile.TemporaryDirectory() as d:
 # the page: every placeholder filled, nothing loaded from a CDN, a name cannot break out of the inline settings
 registry = [{"id": "gm0001", "name": "</script><b>x", "streets": 2, "bounds": [[51.3, 5.3], [51.4, 5.4]], "rv": "x/REVIEW.md"}]
 render = {"palette": [], "basis": {}, "tiers": {}, "gray": {}, "unresolved": "u", "sheetBase": "s", "formUrl": "https://example.org/"}
-html = map_gl.page(registry, render, ["gm0001"], "tiles/map.pmtiles?v=abc", 1234, "Built <today>.")
+html = map_gl.page(registry, render, ["gm0001"], "tiles/map.pmtiles?v=abc", 1234, "data/search.json?v=def", "Built <today>.")
 assert not re.findall(r"__[A-Z_]+__", html), re.findall(r"__[A-Z_]+__", html)
 assert not re.findall(r'(?:src|href)="https://(?:cdn|unpkg|cdnjs)', html) and "jsdelivr" not in html
 settings = html.split('<script type="application/json" id="sw-settings">')[1].split("</script>")[0]
 s = json.loads(settings)
-assert s["gemeenten"][0]["name"] == "</script><b>x" and s["archive"] == "tiles/map.pmtiles?v=abc" and s["archiveBytes"] == 1234 and s["streetZoom"] == tiles.STREET_ZOOM
+assert s["gemeenten"][0]["name"] == "</script><b>x" and s["archive"] == "tiles/map.pmtiles?v=abc" and s["archiveBytes"] == 1234 and s["streetZoom"] == tiles.STREET_ZOOM and s["search"] == "data/search.json?v=def"
 assert "Built &lt;today&gt;." in html and 'id="sw-error"' in html
 for name in ("maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css", "pmtiles.js", "maplibre-gl.LICENSE.txt", "pmtiles.LICENSE.txt"):
     assert (map_gl.VENDOR / name).stat().st_size > 0, name
@@ -53,6 +53,15 @@ for name in ("maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css", "pm
 # the card, the lists, the legend and the footer are the Leaflet page's; everything the script looks up is in the page
 for ident in set(re.findall(r'\$\("([a-z0-9-]+)"\)', (map_gl.TEMPLATES / "map.js").read_text())):
     assert f'id="{ident}"' in html, ident
+# the search index is the Leaflet page's, as plain JSON, and the address changes with its content
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    (tmp / "search.js").write_text('window.GM_SEARCH={"s":[["A;straat","gm0001",1,2,3,4,""]],"b":[]};\n', encoding="utf-8")
+    address = map_gl.search_json(tmp, tmp / "out" / "search.json")
+    assert json.loads((tmp / "out" / "search.json").read_text())["s"][0][0] == "A;straat"
+    assert re.fullmatch(r"data/search\.json\?v=[0-9a-f]{12}", address), address
+for needed in ('id="gm-q"', 'id="gm-results"', 'id="sw-home"'):
+    assert needed in html, needed
 # MapLibre writes the #zoom/lat/lon hash as soon as the map exists: whether the visitor brought one is read before that
 script = (map_gl.TEMPLATES / "map.js").read_text()
 assert script.count("location.hash") == 1 and script.index("location.hash") < script.index("new maplibregl.Map(")
@@ -60,14 +69,21 @@ for needed in ('class="gm-check"', 'class="ly-check"', 'id="sw-key"', 'class="sw
     assert needed in html, needed
 assert "&lt;/script&gt;&lt;b&gt;x <span" in html and "<b>x <span" not in html      # a name in the list is text, not markup
 
-# a part of the archive that comes back whole is asked for once more past the browser's cache (needs node)
+# a part of the archive that fails, or comes back whole, is asked for once more (needs node)
 if shutil.which("node"):
     probe = (re.search(r"^async function readRange.*?^}", script, re.S | re.M).group(0) +
-             'const run = async (statuses, cache) => { const asked = []; globalThis.fetch = async (u, o) => { asked.push(o.cache); return {status: statuses.shift()}; };'
-             '  return [(await readRange("u", "bytes=0-1", null, cache)).status, asked]; };'
-             '(async () => console.log(JSON.stringify([await run([206], "default"), await run([200, 206], "default"), await run([404, 404], "default"), await run([200], "no-store")])))();')
+             # a status of 0 is a request that fails when sent, -1 one that fails while the answer is read
+             'const run = async (statuses, cache) => { const asked = []; globalThis.fetch = async (u, o) => { asked.push(o.cache); const s = statuses.shift();'
+             '  if (s === 0) throw new TypeError("net"); return {status: s === -1 ? 206 : s, headers: {get: () => "bytes 0-1/9"},'
+             '    arrayBuffer: async () => { if (s === -1) throw new TypeError("body"); return 1; }}; };'
+             '  const signal = {aborted: statuses.aborted}; console.warn = () => {};'
+             '  try { const r = await readRange("u", "bytes=0-1", signal, cache); return [r.status, asked, r.total || 0]; } catch (e) { return ["threw", asked, 0]; } };'
+             '(async () => { const out = []; for (const [s, c] of [[[206], "default"], [[200, 206], "default"], [[404, 404], "default"], [[200], "no-store"],'
+             '  [[0, 206], "default"], [[-1, 206], "default"], [[0, 0], "default"], [Object.assign([0], {aborted: true}), "default"]]) out.push(await run(s, c));'
+             '  console.log(JSON.stringify(out)); })();')
     got = json.loads(subprocess.run(["node", "-e", probe], check=True, capture_output=True, text=True).stdout)
-    assert got == [[206, ["default"]], [206, ["default", "no-store"]], [404, ["default", "no-store"]], [200, ["no-store"]]], got
+    assert got == [[206, ["default"], 9], [206, ["default", "no-store"], 9], [404, ["default", "no-store"], 0], [200, ["no-store"], 0],
+                   [206, ["default", "no-store"], 9], [206, ["default", "no-store"], 9], ["threw", ["default", "no-store"], 0], ["threw", ["default"], 0]], got
 
 # the popup text, as both maps write it (needs node, which CI has)
 if shutil.which("node"):

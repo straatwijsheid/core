@@ -29,11 +29,15 @@ function showError(text) {
 // nodes give different ETags for one unchanged file. What tells a different build apart here is the file's size, which the page knows.
 // Chrome on Windows is kept from caching the ranges, as the library does for it.
 const noStore = /Windows/.test(navigator.userAgent) && /Chrome|Edg/.test(navigator.userAgent);
-// A 200 instead of the asked-for part can come from the browser's own cache: it asks "only if unchanged", and a cache node with
-// another ETag answers with the whole file. Ask once more past the cache before giving up.
+// A request that fails on the network is made once more (not one the map itself gave up on). A 200 instead of the asked-for part
+// can come from the browser's own cache: it asks "only if unchanged", and a cache node with another ETag answers with the whole
+// file; ask once more past the cache before giving up.
 async function readRange(url, range, signal, cache) {
   const ask = how => fetch(url, {signal, cache: how, headers: {Range: range}});
-  const r = await ask(cache);
+  const r = await ask(cache).catch(e => {
+    if (signal && signal.aborted) throw e;
+    return ask(cache);
+  });
   if (r.status === 206 || cache === "no-store") return r;
   if (r.body) r.body.cancel();
   return ask("no-store");

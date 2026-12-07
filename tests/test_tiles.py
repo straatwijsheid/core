@@ -69,14 +69,17 @@ for needed in ('class="gm-check"', 'class="ly-check"', 'id="sw-key"', 'class="sw
     assert needed in html, needed
 assert "&lt;/script&gt;&lt;b&gt;x <span" in html and "<b>x <span" not in html      # a name in the list is text, not markup
 
-# a part of the archive that comes back whole is asked for once more past the browser's cache (needs node)
+# a part of the archive that fails, or comes back whole, is asked for once more (needs node)
 if shutil.which("node"):
     probe = (re.search(r"^async function readRange.*?^}", script, re.S | re.M).group(0) +
-             'const run = async (statuses, cache) => { const asked = []; globalThis.fetch = async (u, o) => { asked.push(o.cache); return {status: statuses.shift()}; };'
-             '  return [(await readRange("u", "bytes=0-1", null, cache)).status, asked]; };'
-             '(async () => console.log(JSON.stringify([await run([206], "default"), await run([200, 206], "default"), await run([404, 404], "default"), await run([200], "no-store")])))();')
+             'const run = async (statuses, cache) => { const asked = []; globalThis.fetch = async (u, o) => { asked.push(o.cache); const s = statuses.shift(); if (!s) throw new TypeError("net"); return {status: s}; };'
+             '  const signal = {aborted: statuses.aborted};'
+             '  try { return [(await readRange("u", "bytes=0-1", signal, cache)).status, asked]; } catch (e) { return ["threw", asked]; } };'
+             '(async () => console.log(JSON.stringify([await run([206], "default"), await run([200, 206], "default"), await run([404, 404], "default"), await run([200], "no-store"),'
+             '  await run([0, 206], "default"), await run([0, 0], "default"), await run(Object.assign([0], {aborted: true}), "default")])))();')
     got = json.loads(subprocess.run(["node", "-e", probe], check=True, capture_output=True, text=True).stdout)
-    assert got == [[206, ["default"]], [206, ["default", "no-store"]], [404, ["default", "no-store"]], [200, ["no-store"]]], got
+    assert got == [[206, ["default"]], [206, ["default", "no-store"]], [404, ["default", "no-store"]], [200, ["no-store"]],
+                   [206, ["default", "default"]], ["threw", ["default", "default"]], ["threw", ["default"]]], got
 
 # the popup text, as both maps write it (needs node, which CI has)
 if shutil.which("node"):

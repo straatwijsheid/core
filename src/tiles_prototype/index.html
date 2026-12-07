@@ -45,8 +45,11 @@ const reg = await (await fetch(params.get("registry") || "registry.json")).json(
 const esc = t => String(t).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
 let selected = new Set((params.get("g") || "gm0772").split(","));
+// streets are drawn from this zoom up (the archive holds none below it), so the page never lands further out
+const STREET_ZOOM = 11;
+const hadHash = location.hash.length > 1;      // a shared or reloaded view (#zoom/lat/lon) is kept as it is
 const map = new maplibregl.Map({
-  container: "map", center: [5.4, 51.55], zoom: 9, hash: true, attributionControl: {compact: false},
+  container: "map", center: [5.4515, 51.451], zoom: STREET_ZOOM, hash: true, attributionControl: {compact: false},
   style: {
     version: 8,
     sources: {
@@ -71,17 +74,15 @@ map.on("load", () => {
                 paint: {"line-color": ["case", ["has", "t"], ["get", "c"], "#6b7280"], "line-width": 1}});
   for (const [k, w] of Object.entries(parts)) {
     const base = ["all", inSel(), wIs(w)];
-    map.addLayer({id: `grey-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: 11,
+    map.addLayer({id: `grey-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: STREET_ZOOM,
                   filter: [...base, ["!", ["has", "col"]]], paint: {"line-color": "#9ca3af", "line-width": 1, "line-opacity": 0.5}});
-    map.addLayer({id: `col-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: 11,
+    map.addLayer({id: `col-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: STREET_ZOOM,
                   filter: [...base, ["has", "col"]], paint: {"line-color": ["get", "col"], "line-width": 3, "line-opacity": 0.8}});
-    map.addLayer({id: `hit-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: 11,
+    map.addLayer({id: `hit-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: STREET_ZOOM,
                   filter: base, paint: {"line-width": 12, "line-opacity": 0}});
   }
   applySelection();
-  const q = params.get("g");
-  if (q) fitSelected();
-  else map.fitBounds([[5.357, 51.405], [5.546, 51.497]], {animate: false});
+  if (!hadHash) land();
 });
 
 function applySelection() {
@@ -100,6 +101,14 @@ function fitSelected() {
   const b = new maplibregl.LngLatBounds();
   gs.forEach(g => { b.extend([g.bounds[0][1], g.bounds[0][0]]); b.extend([g.bounds[1][1], g.bounds[1][0]]); });
   map.fitBounds(b, {padding: 40, animate: false});
+}
+
+// the first view: the selection, but never so far out that its streets are not drawn (a phone fits a city below that)
+function land() {
+  fitSelected();
+  if (map.getZoom() >= STREET_ZOOM) return;
+  const g = reg.gemeenten.find(x => selected.has(x.id));
+  if (g) map.jumpTo({center: [(g.bounds[0][1] + g.bounds[1][1]) / 2, (g.bounds[0][0] + g.bounds[1][0]) / 2], zoom: STREET_ZOOM});
 }
 
 // the same text as the Leaflet map's tooltip and popup (src/map_templates/panel.js)

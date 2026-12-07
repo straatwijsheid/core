@@ -149,9 +149,13 @@ function land() {
 }
 // further out there are no streets to draw: say so, with the way back
 function hint() {
-  $("sw-zoomin").hidden = !(selected().length && map.getZoom() < STREET_ZOOM);
+  const button = $("sw-zoomin");
+  button.hidden = !(selected().length && map.getZoom() < STREET_ZOOM);
+  document.body.classList.toggle("sw-far", !button.hidden);
+  button.style.top = narrow.matches ? `${$("gm-panel").getBoundingClientRect().bottom + 8}px` : "";   // the card's height follows its tags
 }
 map.on("zoom", hint);
+map.on("resize", hint);
 $("sw-zoomin").addEventListener("click", () => map.easeTo({zoom: STREET_ZOOM}));
 
 // ---- tags and the list -----------------------------------------------------------------------------------------------

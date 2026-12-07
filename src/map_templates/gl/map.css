@@ -28,16 +28,23 @@ html, body { margin: 0; height: 100%; }
 .sw-foot { z-index: 905; }
 @media (min-width: 700px) { .maplibregl-ctrl-bottom-right { bottom: 0; } }
 
+/* the zoom hint stays while a panel is open: it is how to get the streets back */
 #sw-zoomin, #sw-error { position: fixed; left: 50%; transform: translateX(-50%); z-index: 1040; width: max-content; max-width: calc(100% - 20px);
                         box-sizing: border-box; background: var(--sw-surface); color: var(--sw-ink); border: 2px solid #ff6a13; font: 600 13px var(--sw-font-body); }
 #sw-zoomin { bottom: 84px; min-height: 40px; padding: 6px 18px; border-radius: 22px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
 #sw-error { bottom: 132px; padding: 8px 12px; border-radius: var(--sw-radius-md); }
 #sw-zoomin[hidden], #sw-error[hidden] { display: none; }
-.sw-open #sw-zoomin, .sw-tapping #sw-zoomin { display: none; }
+/* on a wide screen the panels end above the hint, so that a narrow window does not put one over the other */
+@media (min-width: 700px) {
+  .sw-far #gm-list { max-height: calc(100vh - 146px); }
+  .sw-far #ly-box, .sw-far #legend-box { max-height: calc(100vh - 190px); }
+}
 #sw-nomap { margin: 3em auto; max-width: 32em; padding: 0 1em; font-family: var(--sw-font-body); }
 
 @media (max-width: 699px) {
   .maplibregl-ctrl-group { display: none; }                     /* pinch */
-  #sw-zoomin { bottom: calc(var(--sw-credit) + 14px); }
+  /* under the card (map.js sets the top): the sheets open over the bottom. Over those sheets, under the full-screen list. */
+  #sw-zoomin { bottom: auto; }
+  #ly-box, #legend-box { z-index: 1030; }
 }
 #sw-zoomin:focus-visible, #sw-error :focus-visible, .maplibregl-map a:focus-visible, .maplibregl-map button:focus-visible { outline: 3px solid var(--sw-focus); outline-offset: 1px; }

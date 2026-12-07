@@ -72,13 +72,29 @@ for name in ("maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css", "pm
 # the card, the lists, the legend and the footer are the Leaflet page's; everything the script looks up is in the page
 for ident in set(re.findall(r'\$\("([a-z0-9-]+)"\)', (map_gl.TEMPLATES / "map.js").read_text())):
     assert f'id="{ident}"' in html, ident
-# the search index is the Leaflet page's, as plain JSON, and the address changes with its content
+# the search index is the Leaflet page's, split: names to type against, and per gemeente where each one is, in the same order
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
-    (tmp / "search.js").write_text('window.GM_SEARCH={"s":[["A;straat","gm0001",1,2,3,4,""]],"b":[]};\n', encoding="utf-8")
-    address = map_gl.search_json(tmp, tmp / "out" / "search.json")
-    assert json.loads((tmp / "out" / "search.json").read_text())["s"][0][0] == "A;straat"
-    assert re.fullmatch(r"data/search\.json\?v=[0-9a-f]{12}", address), address
+    index = {"s": [["A;straat", "gm0001", 1, 2, 3, 4, ""], ["Bpad", "gm0002", 5, 6, 7, 8, "p"], ["Cstraat", "gm0001", 9, 10, 11, 12, "c"]],
+             "b": [["Wijk", "gm0002", 13, 14, 15, 16]]}
+    (tmp / "search.js").write_text(f"window.GM_SEARCH={json.dumps(index)};\n", encoding="utf-8")
+    address = map_gl.search_files(tmp, tmp / "out")
+    names = {row[0]: row[1:] for row in json.loads((tmp / "out" / "search.json").read_text())}
+    assert names["gm0001"][1:] == ["A;straat\nCstraat", "-c", ""] and names["gm0002"][1:] == ["Bpad", "p", "Wijk"], names
+    places = {gid: json.loads((tmp / "out" / "search" / f"{gid}.json").read_text()) for gid in names}
+    assert places["gm0001"] == {"s": [[1, 2, 3, 4], [9, 10, 11, 12]], "b": []} and places["gm0002"] == {"s": [[5, 6, 7, 8]], "b": [[13, 14, 15, 16]]}
+    # both addresses change with their content
+    assert re.fullmatch(r"data/search\.json\?v=[0-9a-f]{12}", address) and all(re.fullmatch(r"[0-9a-f]{12}", names[g][0]) for g in names)
+    index["s"][0][2] = 99
+    (tmp / "search.js").write_text(f"window.GM_SEARCH={json.dumps(index)};\n", encoding="utf-8")
+    assert map_gl.search_files(tmp, tmp / "out") != address
+    index["s"][0][0] = "two\nlines"
+    (tmp / "search.js").write_text(f"window.GM_SEARCH={json.dumps(index)};\n", encoding="utf-8")
+    try:
+        map_gl.search_files(tmp, tmp / "out")
+        raise AssertionError("a name with a line break was accepted")
+    except SystemExit:
+        pass
 for needed in ('id="gm-q"', 'id="gm-results"', 'id="sw-home"'):
     assert needed in html, needed
 # MapLibre writes the #zoom/lat/lon hash as soon as the map exists: whether the visitor brought one is read before that

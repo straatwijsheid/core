@@ -2,7 +2,8 @@
 
   index.html            the page: markup, style and script from src/map_templates/gl/, with its settings inline
   tiles/map.pmtiles     streets and buurten (tiles.py); the page asks for it with ?v=<content hash>
-  data/search.json      names and bounds for the search box, read when it is first used
+  data/search.json      names for the search box, read when it is first used
+  data/search/          where each of those names is, one file per gemeente, read when a result is chosen
   assets/vendor/        MapLibre GL JS and PMTiles at pinned versions, with their licences (src/map_vendor/)
   assets/fonts/         the fonts the stylesheet asks for
   data/lookup/          the name lists the website's contribution form reads (unchanged contract)
@@ -27,16 +28,37 @@ TEMPLATES = map_page.TEMPLATES / "gl"
 SITE_DIR = "maplibre"                 # under config.OUTPUT
 
 
-def search_json(data_dir: Path, to: Path) -> str:
-    """Writes the Leaflet page's search index (data/search.js, from write_data) as plain JSON: this page reads it with fetch, and the
-    host compresses it on the way. Returns the address the page asks for it with."""
+def search_files(data_dir: Path, site_data: Path) -> str:
+    """Splits the Leaflet page's search index (data/search.js, from write_data) in two, so that typing needs the names only:
+
+      search.json        one [gemeente id, version, street names, way classes, buurt names] per gemeente; names are joined by newlines,
+                         the way classes are one character per street ("-" for an ordinary one). Read when the search box is first used.
+      search/<id>.json   {"s": [[south, west, north, east]], "b": [...]} in the order of those names. Read when a result is chosen.
+
+    Returns the address the page asks for search.json with; `version` does the same for the box files."""
     script, prefix = (data_dir / "search.js").read_text(encoding="utf-8"), "window.GM_SEARCH="
     if not script.startswith(prefix):
         raise SystemExit(f"{data_dir / 'search.js'} does not start with {prefix}")
-    text = script[len(prefix):].rstrip().rstrip(";")
-    to.parent.mkdir(parents=True, exist_ok=True)
-    to.write_text(text, encoding="utf-8")
-    return f"data/{to.name}?v={hashlib.sha256(text.encode('utf-8')).hexdigest()[:12]}"
+    index = json.loads(script[len(prefix):].rstrip().rstrip(";"))
+    parts = {}                                    # gemeente id -> kind -> its rows, in the index's order
+    for kind in "sb":
+        for row in index[kind]:
+            if "\n" in row[0]:
+                raise SystemExit(f"a name with a line break cannot go in the search index: {row[0]!r}")
+            parts.setdefault(row[1], {"s": [], "b": []})[kind].append(row)
+
+    def write(path: Path, payload) -> str:
+        text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+    names = []
+    for gid, rows in parts.items():
+        version = write(site_data / "search" / f"{gid}.json", {kind: [r[2:6] for r in rows[kind]] for kind in "sb"})
+        names.append([gid, version, "\n".join(r[0] for r in rows["s"]), "".join(r[6] or "-" for r in rows["s"]),
+                      "\n".join(r[0] for r in rows["b"])])
+    return f"data/search.json?v={write(site_data / 'search.json', names)}"
 
 
 def page(registry: list[dict], render: dict, initial: list[str], archive: str, archive_bytes: int, search: str, provenance_line: str) -> str:
@@ -69,7 +91,7 @@ def build(feats: dict, bfeats: dict, registry: list[dict], render: dict, initial
     shutil.copytree(VENDOR, site / "assets" / "vendor")
     shutil.copytree(map_page.DESIGN / "fonts", site / "assets" / "fonts")
     shutil.copytree(config.OUTPUT / "data" / "lookup", site / "data" / "lookup")
-    search = search_json(config.OUTPUT / "data", site / "data" / "search.json")
+    search = search_files(config.OUTPUT / "data", site / "data")
     prov = config.OUTPUT / "PROVENANCE.json"
     if prov.exists():
         shutil.copy(prov, site / "PROVENANCE.json")

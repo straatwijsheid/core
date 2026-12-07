@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Straatwijsheid: tiles prototype (core#45)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.21.0/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; }
+  #map { position: absolute; inset: 0; }
+  #card { position: absolute; top: 10px; left: 10px; z-index: 5; width: 280px; max-height: calc(100% - 40px); overflow: auto;
+          background: #fff; border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,.3); padding: 8px 10px; }
+  #card h1 { font-size: 15px; margin: 0 0 4px; }
+  #card .note { color: #b45309; font-size: 12px; margin-bottom: 6px; }
+  #list { max-height: 220px; overflow: auto; border-top: 1px solid #ddd; margin-top: 6px; }
+  #list label { display: block; white-space: nowrap; }
+  .sw-muted { color: #6b7280; }
+  #stats { font-size: 12px; color: #374151; margin-top: 6px; }
+  .maplibregl-popup-content { font-size: 13px; max-width: 320px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="card">
+  <h1>Straatwijsheid: tiles prototype</h1>
+  <div class="note">Prototype for core#45: MapLibre and one PMTiles file. Not the live map.</div>
+  <label><input type="checkbox" id="l-streets" checked> Streets</label>
+  <label><input type="checkbox" id="l-paths" checked> Paths</label>
+  <label><input type="checkbox" id="l-planned" checked> Roads under construction</label>
+  <label><input type="checkbox" id="l-buurten" checked> Buurt themes</label>
+  <div><input type="search" id="filter" placeholder="Filter the gemeenten" style="width:100%;box-sizing:border-box;margin-top:6px"></div>
+  <div id="list"></div>
+  <div id="stats"></div>
+</div>
+<script type="module">
+import * as maplibregl from "https://cdn.jsdelivr.net/npm/maplibre-gl@6.21.0/dist/maplibre-gl.mjs";
+
+const params = new URLSearchParams(location.search);
+const pm = new pmtiles.Protocol();
+maplibregl.addProtocol("pmtiles", pm.tile);
+const tilesUrl = params.get("tiles") || new URL("map.pmtiles", location.href).href;
+const reg = await (await fetch(params.get("registry") || "registry.json")).json();
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+let selected = new Set((params.get("g") || "gm0772").split(","));
+const map = new maplibregl.Map({
+  container: "map", center: [5.4, 51.55], zoom: 9, hash: true, attributionControl: {compact: true},
+  style: {
+    version: 8,
+    sources: {
+      osm: {type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19,
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'},
+      sw: {type: "vector", url: "pmtiles://" + tilesUrl}
+    },
+    layers: [{id: "osm", type: "raster", source: "osm"}]
+  }
+});
+map.addControl(new maplibregl.NavigationControl({showCompass: false}), "bottom-right");
+
+const wIs = v => v === "" ? ["!", ["has", "w"]] : ["==", ["get", "w"], v];
+const inSel = () => ["in", ["get", "gm"], ["literal", [...selected]]];
+// street parts: streets (no w), paths (w=p), planned roads (w=c); coloured = identified (has col)
+const parts = {streets: "", paths: "p", planned: "c"};
+
+map.on("load", () => {
+  map.addLayer({id: "buurt-fill", type: "fill", source: "sw", "source-layer": "buurten", filter: ["has", "t"],
+                paint: {"fill-color": ["get", "c"], "fill-opacity": 0.15}});
+  map.addLayer({id: "buurt-line", type: "line", source: "sw", "source-layer": "buurten",
+                paint: {"line-color": ["case", ["has", "t"], ["get", "c"], "#6b7280"], "line-width": 1}});
+  for (const [k, w] of Object.entries(parts)) {
+    const base = ["all", inSel(), wIs(w)];
+    map.addLayer({id: `grey-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: 11,
+                  filter: [...base, ["!", ["has", "col"]]], paint: {"line-color": "#9ca3af", "line-width": 1, "line-opacity": 0.5}});
+    map.addLayer({id: `col-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: 11,
+                  filter: [...base, ["has", "col"]], paint: {"line-color": ["get", "col"], "line-width": 3, "line-opacity": 0.8}});
+    map.addLayer({id: `hit-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: 11,
+                  filter: base, paint: {"line-width": 12, "line-opacity": 0}});
+  }
+  applySelection();
+  const q = params.get("g");
+  if (q) fitSelected();
+  else map.fitBounds([[5.357, 51.405], [5.546, 51.497]], {animate: false});
+});
+
+function applySelection() {
+  for (const [k, w] of Object.entries(parts)) {
+    const base = ["all", inSel(), wIs(w)];
+    map.setFilter(`grey-${k}`, [...base, ["!", ["has", "col"]]]);
+    map.setFilter(`col-${k}`, [...base, ["has", "col"]]);
+    map.setFilter(`hit-${k}`, base);
+  }
+  document.getElementById("stats").textContent =
+    `${selected.size} gemeente${selected.size === 1 ? "" : "n"} shown, ${reg.gemeenten.filter(g => selected.has(g.id)).reduce((a, g) => a + g.streets, 0).toLocaleString()} streets`;
+}
+function fitSelected() {
+  const gs = reg.gemeenten.filter(g => selected.has(g.id));
+  if (!gs.length) return;
+  const b = new maplibregl.LngLatBounds();
+  gs.forEach(g => { b.extend([g.bounds[0][1], g.bounds[0][0]]); b.extend([g.bounds[1][1], g.bounds[1][0]]); });
+  map.fitBounds(b, {padding: 40, animate: false});
+}
+
+// the same text as the Leaflet map's tooltip and popup (src/map_templates/panel.js)
+function body(p, brief) {
+  const tier = p.t ? `<br><span class="sw-muted">Evidence tier ${p.t}: ${esc(reg.tiers[p.t])}</span>` : "";
+  let h = `<b>${esc(p.n)}</b><br>`;
+  if (p.e === undefined) {
+    if (p.t === undefined || p.t === 5) return h + esc(reg.unresolved) + (p.t === 5 && p.c && p.c !== "unresolved" ? `<br>Best guess: ${esc(p.c)}/${esc(p.s || "")}` : "") + tier;
+    return h + `No specific namesake identified<br>Kind: ${esc(p.c)}${p.s ? "/" + esc(p.s) : ""}` + tier;
+  }
+  h += `Likely named after: <b>${esc(p.e)}</b>` + (p.d ? " &mdash; " + esc(brief && p.d.length > 200 ? p.d.slice(0, 200).replace(/ +[^ ]*$/, "") + "…" : p.d) : "");
+  if (p.u && !brief) h += ` &nbsp;<a href="${esc(p.u)}" target="_blank" rel="noopener">[source]</a>`;
+  return h + `<br>Category: ${esc(p.c)}/${esc(p.s || "")}` + (p.b === "wikidata_unconfirmed" ? "" : ` &middot; confidence: ${p.l} (${p.f})`)
+    + `<br>Basis: ${esc(reg.basis[p.b] || p.b || "unknown")}` + tier;
+}
+
+const tip = new maplibregl.Popup({closeButton: false, closeOnClick: false, offset: 8});
+const hitLayers = Object.keys(parts).map(k => `hit-${k}`);
+map.on("mousemove", e => {
+  const f = map.queryRenderedFeatures(e.point, {layers: hitLayers})[0];
+  map.getCanvas().style.cursor = f ? "pointer" : "";
+  if (f) tip.setLngLat(e.lngLat).setHTML(body(f.properties, true)).addTo(map); else tip.remove();
+});
+map.on("click", e => {
+  const f = map.queryRenderedFeatures(e.point, {layers: hitLayers})[0];
+  if (f) { tip.remove(); new maplibregl.Popup().setLngLat(e.lngLat).setHTML(body(f.properties, false)).addTo(map); return; }
+  const b = map.queryRenderedFeatures(e.point, {layers: ["buurt-fill", "buurt-line"]})[0];
+  if (b && !selected.has(b.properties.gm)) { selected.add(b.properties.gm); applySelection(); syncList(); }
+});
+
+for (const [k] of Object.entries(parts)) {
+  document.getElementById("l-" + k).addEventListener("change", ev => {
+    for (const p of ["grey", "col", "hit"]) map.setLayoutProperty(`${p}-${k}`, "visibility", ev.target.checked ? "visible" : "none");
+  });
+}
+document.getElementById("l-buurten").addEventListener("change", ev => {
+  for (const id of ["buurt-fill", "buurt-line"]) map.setLayoutProperty(id, "visibility", ev.target.checked ? "visible" : "none");
+});
+
+const list = document.getElementById("list");
+function syncList() {
+  const f = document.getElementById("filter").value.trim().toLowerCase();
+  list.innerHTML = "";
+  for (const g of reg.gemeenten) {
+    if (f && !g.name.toLowerCase().includes(f)) continue;
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="checkbox" data-g="${g.id}"${selected.has(g.id) ? " checked" : ""}> ${esc(g.name)} <span class="sw-muted">${g.streets.toLocaleString()}</span>`;
+    list.appendChild(l);
+  }
+}
+list.addEventListener("change", ev => {
+  const g = ev.target.dataset.g;
+  if (ev.target.checked) selected.add(g); else selected.delete(g);
+  applySelection();
+  if (ev.target.checked) fitSelected();
+});
+document.getElementById("filter").addEventListener("input", syncList);
+syncList();
+window.swMap = map;
+window.swSelect = ids => { selected = new Set(ids); applySelection(); syncList(); fitSelected(); };
+</script>
+</body>
+</html>

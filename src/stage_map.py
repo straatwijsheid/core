@@ -21,7 +21,7 @@ import package_map
 REPO = "straatwijsheid/maps-dev"
 URL = "https://maps-dev.straatwijsheid.nl/"
 NOINDEX = '<meta name="robots" content="noindex, nofollow">'
-BANNER = ('<div style="position:fixed;top:0;right:0;z-index:99;background:#fef3c7;color:#111;border:1px solid #f59e0b;'
+BANNER = ('<div style="position:fixed;top:45%;right:0;z-index:99;background:#fef3c7;color:#111;border:1px solid #f59e0b;'
           'font:12px system-ui,sans-serif;padding:3px 8px"><b>Pre-production.</b> Not the live map.</div>')
 NOTES = """A candidate of the tiled map (straatwijsheid/core#45). Pre-production only.
 

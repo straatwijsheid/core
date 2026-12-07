@@ -29,10 +29,19 @@ function showError(text) {
 // nodes give different ETags for one unchanged file. What tells a different build apart here is the file's size, which the page knows.
 // Chrome on Windows is kept from caching the ranges, as the library does for it.
 const noStore = /Windows/.test(navigator.userAgent) && /Chrome|Edg/.test(navigator.userAgent);
+// A 200 instead of the asked-for part can come from the browser's own cache: it asks "only if unchanged", and a cache node with
+// another ETag answers with the whole file. Ask once more past the cache before giving up.
+async function readRange(url, range, signal, cache) {
+  const ask = how => fetch(url, {signal, cache: how, headers: {Range: range}});
+  const r = await ask(cache);
+  if (r.status === 206 || cache === "no-store") return r;
+  if (r.body) r.body.cancel();
+  return ask("no-store");
+}
 pm.add(new pmtiles.PMTiles({
   getKey: () => tilesUrl,
   async getBytes(offset, length, signal) {
-    const r = await fetch(tilesUrl, {signal, cache: noStore ? "no-store" : "default", headers: {Range: `bytes=${offset}-${offset + length - 1}`}});
+    const r = await readRange(tilesUrl, `bytes=${offset}-${offset + length - 1}`, signal, noStore ? "no-store" : "default");
     if (r.status !== 206) throw new Error(`street data: HTTP ${r.status}`);
     if (Number((r.headers.get("Content-Range") || "").split("/")[1]) !== R.archiveBytes) {
       showError("The map has been updated since this page was loaded.");

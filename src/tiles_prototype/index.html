@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>Straatwijsheid: tiles prototype (core#45)</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.21.0/dist/maplibre-gl.css">
 <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js"></script>
@@ -24,7 +25,7 @@
 <div id="map"></div>
 <div id="card">
   <h1>Straatwijsheid: tiles prototype</h1>
-  <div class="note">Prototype for core#45: MapLibre and one PMTiles file. Not the live map.</div>
+  <div class="note"><b>Pre-production.</b> Prototype for core#45: MapLibre and one PMTiles file. Not the live map: that is at <a href="https://maps.straatwijsheid.nl/">maps.straatwijsheid.nl</a>.</div>
   <label><input type="checkbox" id="l-streets" checked> Streets</label>
   <label><input type="checkbox" id="l-paths" checked> Paths</label>
   <label><input type="checkbox" id="l-planned" checked> Roads under construction</label>
@@ -45,12 +46,12 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;",
 
 let selected = new Set((params.get("g") || "gm0772").split(","));
 const map = new maplibregl.Map({
-  container: "map", center: [5.4, 51.55], zoom: 9, hash: true, attributionControl: {compact: true},
+  container: "map", center: [5.4, 51.55], zoom: 9, hash: true, attributionControl: {compact: false},
   style: {
     version: 8,
     sources: {
       osm: {type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19,
-            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'},
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Data: OpenStreetMap (ODbL), CBS/PDOK (CC-BY 4.0), Wikidata (CC0)'},
       sw: {type: "vector", url: "pmtiles://" + tilesUrl}
     },
     layers: [{id: "osm", type: "raster", source: "osm"}]

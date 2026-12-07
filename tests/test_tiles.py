@@ -69,21 +69,21 @@ for needed in ('class="gm-check"', 'class="ly-check"', 'id="sw-key"', 'class="sw
     assert needed in html, needed
 assert "&lt;/script&gt;&lt;b&gt;x <span" in html and "<b>x <span" not in html      # a name in the list is text, not markup
 
-# a part of the archive that fails, or comes back whole, is asked for once more (needs node)
+# the archive is read past the browser's cache, and a request that fails on the network is made once more (needs node)
 if shutil.which("node"):
     probe = (re.search(r"^async function readRange.*?^}", script, re.S | re.M).group(0) +
              # a status of 0 is a request that fails when sent, -1 one that fails while the answer is read
-             'const run = async (statuses, cache) => { const asked = []; globalThis.fetch = async (u, o) => { asked.push(o.cache); const s = statuses.shift();'
+             'const run = async statuses => { const asked = []; globalThis.fetch = async (u, o) => { asked.push(o.cache); const s = statuses.shift();'
              '  if (s === 0) throw new TypeError("net"); return {status: s === -1 ? 206 : s, headers: {get: () => "bytes 0-1/9"},'
              '    arrayBuffer: async () => { if (s === -1) throw new TypeError("body"); return 1; }}; };'
-             '  const signal = {aborted: statuses.aborted}; console.warn = () => {};'
-             '  try { const r = await readRange("u", "bytes=0-1", signal, cache); return [r.status, asked, r.total || 0]; } catch (e) { return ["threw", asked, 0]; } };'
-             '(async () => { const out = []; for (const [s, c] of [[[206], "default"], [[200, 206], "default"], [[404, 404], "default"], [[200], "no-store"],'
-             '  [[0, 206], "default"], [[-1, 206], "default"], [[0, 0], "default"], [Object.assign([0], {aborted: true}), "default"]]) out.push(await run(s, c));'
+             '  try { const r = await readRange("u", "bytes=0-1", {aborted: statuses.aborted}); return [r.status, asked.length, asked[0], r.total || 0]; }'
+             '  catch (e) { return ["threw", asked.length, asked[0], 0]; } };'
+             '(async () => { console.warn = () => {}; const out = [];'
+             '  for (const s of [[206], [200], [0, 206], [-1, 206], [0, 0], Object.assign([0], {aborted: true})]) out.push(await run(s));'
              '  console.log(JSON.stringify(out)); })();')
     got = json.loads(subprocess.run(["node", "-e", probe], check=True, capture_output=True, text=True).stdout)
-    assert got == [[206, ["default"], 9], [206, ["default", "no-store"], 9], [404, ["default", "no-store"], 0], [200, ["no-store"], 0],
-                   [206, ["default", "no-store"], 9], [206, ["default", "no-store"], 9], ["threw", ["default", "no-store"], 0], ["threw", ["default"], 0]], got
+    assert got == [[206, 1, "no-store", 9], [200, 1, "no-store", 0], [206, 2, "no-store", 9], [206, 2, "no-store", 9],
+                   ["threw", 2, "no-store", 0], ["threw", 1, "no-store", 0]], got
 
 # the popup text, as both maps write it (needs node, which CI has)
 if shutil.which("node"):

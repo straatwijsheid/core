@@ -27,33 +27,30 @@ function showError(text) {
 }
 // The archive is read with our own range requests, not the library's FetchSource: that one compares ETags, and the host's cache
 // nodes give different ETags for one unchanged file. What tells a different build apart here is the file's size, which the page knows.
-// Chrome on Windows is kept from caching the ranges, as the library does for it.
-const noStore = /Windows/.test(navigator.userAgent) && /Chrome|Edg/.test(navigator.userAgent);
-// A request that fails (when sent or while the answer is read), or comes back as the whole file (200) instead of the asked-for part,
-// is made once more past the browser's cache before giving up: the cache holds parts of the file and asks "only if unchanged",
-// and after a deploy, or from a cache node with another ETag, the answer may not fit what it holds. A request the map itself
-// dropped is not repeated.
-async function readRange(url, range, signal, cache) {
-  const ask = async how => {
-    const r = await fetch(url, {signal, cache: how, headers: {Range: range}});
+// The requests stay out of the browser's cache. It holds parts of the file and asks for more "only if unchanged"; after a deploy
+// (or from a node with another ETag) the host then answers with the whole file, seen on staging, and a page can be left without
+// streets. Within a visit the map keeps what it has read in memory. A request that fails on the network is made once more, unless
+// the map itself dropped it.
+async function readRange(url, range, signal) {
+  const ask = async () => {
+    const r = await fetch(url, {signal, cache: "no-store", headers: {Range: range}});
     if (r.status !== 206) {
       if (r.body) r.body.cancel();
       return {status: r.status};
     }
     return {status: 206, total: Number((r.headers.get("Content-Range") || "").split("/")[1]), data: await r.arrayBuffer()};
   };
-  const first = await ask(cache).catch(async e => {
+  return ask().catch(async e => {
     if (signal && signal.aborted) throw e;
     console.warn(`street data ${range}: ${e.message}; asking again`);
     await new Promise(done => setTimeout(done, 500));
-    return ask("no-store");
+    return ask();
   });
-  return first.status === 206 || cache === "no-store" ? first : ask("no-store");
 }
 pm.add(new pmtiles.PMTiles({
   getKey: () => tilesUrl,
   async getBytes(offset, length, signal) {
-    const r = await readRange(tilesUrl, `bytes=${offset}-${offset + length - 1}`, signal, noStore ? "no-store" : "default");
+    const r = await readRange(tilesUrl, `bytes=${offset}-${offset + length - 1}`, signal);
     if (r.status !== 206) throw new Error(`street data: HTTP ${r.status}`);
     if (r.total !== R.archiveBytes) {
       showError("The map has been updated since this page was loaded.");
@@ -231,7 +228,7 @@ all(".gm-check").forEach(c => c.addEventListener("change", () => { on[c.dataset.
 all(".gm-only").forEach(a => a.addEventListener("click", e => {
   e.preventDefault();
   G.forEach(g => { on[g.id] = g.id === a.dataset.g; });
-  sync(); apply(true);
+  sync(); apply(false); land();                 // "only" is a request to see that gemeente's streets
 }));
 all(".ly-check").forEach(c => c.addEventListener("change", () => { layers[c.dataset.l] = c.checked; apply(false); }));
 
@@ -276,9 +273,25 @@ const asStreet = f => ({properties: {...f.properties, g: f.properties.gm}});    
 const tip = new maplibregl.Popup({closeButton: false, closeOnClick: false, focusAfterOpen: false, className: "street-tip", maxWidth: "340px", offset: 10});
 let popup = null;
 function closePopup() { if (popup) { popup.remove(); popup = null; } }
-function openPopup(at, html, options) {
+// A popup opens upwards, as on the Leaflet page, and the map then moves just far enough to show all of it, clear of the card.
+// (Left to choose its own side, MapLibre keeps inside the map but not out from under the card.)
+function openPopup(at, html) {
   closePopup(); tip.remove();
-  popup = new maplibregl.Popup({maxWidth: "320px", focusAfterOpen: false, ...options}).setLngLat(at).setHTML(html).addTo(map);
+  popup = new maplibregl.Popup({maxWidth: "320px", focusAfterOpen: false, anchor: "bottom"}).setLngLat(at).setHTML(html).addTo(map);
+  keepInView(popup);
+}
+function keepInView(p) {
+  if (map.isMoving()) return map.once("moveend", () => { if (p === popup) keepInView(p); });   // a search is still on its way there
+  const el = p.getElement().getBoundingClientRect(), box = map.getContainer().getBoundingClientRect();
+  const card = $("gm-panel").getBoundingClientRect(), edge = 8, floor = box.bottom - 36;      // 36: the credit and footer lines
+  let dx = Math.max(0, box.left + edge - el.left) || Math.min(0, box.right - edge - el.right);   // how far the popup has to move
+  let dy = Math.max(0, box.top + edge - el.top) || Math.min(0, floor - el.bottom);
+  if (el.left + dx < card.right + edge && el.right + dx > card.left && el.top + dy < card.bottom + edge) {
+    const right = card.right + edge - el.left, down = card.bottom + edge - el.top;
+    if (!narrow.matches && right < down && el.right + right <= box.right - edge) dx = right;
+    else dy = down;
+  }
+  if (dx || dy) map.panBy([-dx, -dy], {duration: 250});
 }
 function buurtTip(p) {
   const text = p.t !== undefined ? `${esc(p.n)}: ${esc(p.t)}`
@@ -372,7 +385,7 @@ function showFound(x) {
     const f = map.querySourceFeatures("sw", {sourceLayer: "streets", filter})[0];
     if (!f) return;
     map.off("render", waiting); waiting = null;
-    openPopup(at, tpl(asStreet(f)), narrow.matches ? {anchor: "top"} : {});   // on a phone the card is above: open downwards
+    openPopup(at, tpl(asStreet(f)));
   };
   map.on("render", waiting);
   map.triggerRepaint();

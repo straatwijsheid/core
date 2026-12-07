@@ -1,5 +1,7 @@
-"""The tiled map's build (core#45) as far as it needs no tippecanoe: the layer files, the page, staging marks and the range header."""
+"""The tiled map's build (core#45): the layer files, the page, staging marks and the range header; and the archive itself where
+tippecanoe is installed."""
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -27,7 +29,24 @@ with tempfile.TemporaryDirectory() as d:
     assert rows[0]["properties"]["col"] == "#abcdef" and "k" not in rows[0]["properties"] and "col" not in rows[1]["properties"]
     b = json.loads((out / "buurten.geojsonl").read_text())["properties"]
     assert b["gm"] == "gm0001" and "g" not in b
+    # the lowest zoom travels with each feature: given with the layer, tippecanoe ignores it and puts every street in every tile
+    assert {r["tippecanoe"]["minzoom"] for r in rows} == {tiles.STREET_ZOOM}
+    assert json.loads((out / "buurten.geojsonl").read_text())["tippecanoe"]["minzoom"] == tiles.BUURT_ZOOM
 assert coloured["properties"]["k"] == 1 and "gm" not in coloured["properties"] and buurt["properties"]["g"] == "gm0001"   # the input is not changed
+
+# and in a real archive: no street below STREET_ZOOM, nothing below BUURT_ZOOM (needs tippecanoe and pmtiles; CI has neither)
+if shutil.which("tippecanoe") and shutil.which("pmtiles"):
+    with tempfile.TemporaryDirectory() as d:
+        archive = tiles.build({"GM0001": [grey]}, bfeats, [], Path(d))
+        def layers_at(z):
+            lon, lat = 5.35, 51.35
+            n = 2 ** z
+            xt, yt = int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
+            got = subprocess.run(["tippecanoe-decode", str(archive), str(z), str(xt), str(yt)], capture_output=True, text=True).stdout.strip()
+            return {layer["properties"]["layer"] for layer in json.loads(got)["features"]} if got else set()
+        assert layers_at(tiles.STREET_ZOOM) == {"streets", "buurten"}, layers_at(tiles.STREET_ZOOM)
+        assert layers_at(tiles.STREET_ZOOM - 1) == {"buurten"} and layers_at(tiles.BUURT_ZOOM) == {"buurten"}
+        assert layers_at(tiles.BUURT_ZOOM - 1) == set()
 
 # the archive keeps one name and the content hash goes in the query, so a stale or still-open page does not meet a 404
 with tempfile.TemporaryDirectory() as d:

@@ -11,6 +11,7 @@ It needs a web server that answers range requests (src/serve.py locally), so unl
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from html import escape
 from pathlib import Path
@@ -33,15 +34,14 @@ def page(registry: list[dict], render: dict, initial: list[str], archive: str, a
                 **{k: render[k] for k in ("basis", "tiers", "unresolved", "sheetBase", "formUrl")}}
     # "</" cannot appear inside the inline JSON, or a name could end the script element
     data = json.dumps(settings, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+    markup = map_page.panel_markup(registry, initial).replace("<script>__SCRIPT__</script>", "") + map_page.legend() + map_page.footer(escape(provenance_line))
+    style = "".join(p.read_text(encoding="utf-8") for p in (map_page.DESIGN / "fonts.css", map_page.DESIGN / "tokens.css",
+                                                            map_page.TEMPLATES / "map.css", TEMPLATES / "map.css"))
     fill = {"__TITLE__": "Straatwijsheid: " + map_page.TAGLINE, "__HEAD__": map_page.seo_head() + map_page.icon_head(),
-            "__STYLE__": (map_page.DESIGN / "fonts.css").read_text(encoding="utf-8") + (map_page.DESIGN / "tokens.css").read_text(encoding="utf-8")
-                         + (TEMPLATES / "map.css").read_text(encoding="utf-8"),
-            "__SITE_URL__": map_page.SITE_URL, "__PROVENANCE__": escape(provenance_line), "__SCRIPT__": (TEMPLATES / "map.js").read_text(encoding="utf-8"),
-            "__SETTINGS__": data}
-    out = (TEMPLATES / "index.html").read_text(encoding="utf-8")
-    for key, value in fill.items():           # the settings last: street names are not scanned for placeholders
-        out = out.replace(key, value)
-    return out
+            "__STYLE__": style, "__SCRIPT__": map_page.template("popup.js") + (TEMPLATES / "map.js").read_text(encoding="utf-8"),
+            "__BODY__": markup, "__SETTINGS__": data}
+    parts = re.split("(" + "|".join(fill) + ")", (TEMPLATES / "index.html").read_text(encoding="utf-8"))
+    return "".join(fill.get(part, part) for part in parts)       # one pass: nothing filled in is scanned for placeholders again
 
 
 def build(feats: dict, bfeats: dict, registry: list[dict], render: dict, initial: list[str], provenance_line: str) -> Path:

@@ -1,12 +1,15 @@
 """The tiled map's build (core#45) as far as it needs no tippecanoe: the layer files, the page, staging marks and the range header."""
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import map_gl
+import map_page
 import serve
 import stage_map
 import tiles
@@ -46,6 +49,28 @@ assert s["gemeenten"][0]["name"] == "</script><b>x" and s["archive"] == "tiles/m
 assert "Built &lt;today&gt;." in html and 'id="sw-error"' in html
 for name in ("maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css", "pmtiles.js", "maplibre-gl.LICENSE.txt", "pmtiles.LICENSE.txt"):
     assert (map_gl.VENDOR / name).stat().st_size > 0, name
+
+# the card, the lists, the legend and the footer are the Leaflet page's; everything the script looks up is in the page
+for ident in set(re.findall(r'\$\("([a-z0-9-]+)"\)', (map_gl.TEMPLATES / "map.js").read_text())):
+    assert f'id="{ident}"' in html, ident
+# MapLibre writes the #zoom/lat/lon hash as soon as the map exists: whether the visitor brought one is read before that
+script = (map_gl.TEMPLATES / "map.js").read_text()
+assert script.count("location.hash") == 1 and script.index("location.hash") < script.index("new maplibregl.Map(")
+for needed in ('class="gm-check"', 'class="ly-check"', 'id="sw-key"', 'class="sw-foot"', "function swPopup", "Zoom in to see streets"):
+    assert needed in html, needed
+assert "&lt;/script&gt;&lt;b&gt;x <span" in html and "<b>x <span" not in html      # a name in the list is text, not markup
+
+# the popup text, as both maps write it (needs node, which CI has)
+if shutil.which("node"):
+    probe = (map_page.template("popup.js") +
+             'const P = swPopup([{id:"gm0001",name:"Ergens",rv:"x/REVIEW.md"}], {tiers:{1:"one",5:"five"}, basis:{wikidata:"Wikidata match"}, unresolved:"unknown", sheetBase:"https://s/", formUrl:"https://f/"});'
+             'const named = {properties:{n:"A<straat",g:"gm0001",t:1,e:"X",d:"desc",c:"person",s:"writer",f:0.9,l:"high",b:"wikidata",u:"https://u/"}};'
+             'const grey = {properties:{n:"B",g:"gm0001",t:5,a:"anchor"}};'
+             'console.log(JSON.stringify([P.tpl(named), P.tpl(named, true), P.tpl(grey)]));')
+    full, brief, unknown = json.loads(subprocess.run(["node", "-e", probe], check=True, capture_output=True, text=True).stdout)
+    assert "A&lt;straat" in full and "Likely named after: <b>X</b>" in full and "[source]" in full and "Suggest a correction" in full
+    assert "<a " not in brief and "Evidence tier 1: one" in brief                 # a tooltip has no links
+    assert "https://s/x/REVIEW.md#anchor" in unknown and "unknown" in unknown
 
 # staging marks the page, and refuses a page it cannot mark
 marked = stage_map.mark(html)

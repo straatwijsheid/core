@@ -1,21 +1,28 @@
+// The MapLibre map's script (core#45). The card, the lists and the tap card are the Leaflet page's markup; the behaviour follows
+// panel.js. popup.js (inlined above) writes the tooltip and popup text of a street.
 import * as maplibregl from "./assets/vendor/maplibre-gl.mjs";
 
-const reg = JSON.parse(document.getElementById("sw-settings").textContent);
-const params = new URLSearchParams(location.search);
+const R = JSON.parse(document.getElementById("sw-settings").textContent), G = R.gemeenten;
 // without WebGL2 there is no map: say so rather than leave an empty page
 if (!document.createElement("canvas").getContext("webgl2")) {
   document.body.innerHTML = '<p id="sw-nomap">This browser cannot draw the map (it needs WebGL2, which may be switched off). ' +
     'More about the project: <a href="https://straatwijsheid.nl/">straatwijsheid.nl</a>.</p>';
   throw new Error("no WebGL2");
 }
+const P = swPopup(G, R), esc = P.esc, tpl = P.tpl;
+const byId = id => G.find(g => g.id === id);
+const $ = id => document.getElementById(id);
+const all = selector => document.querySelectorAll(selector);
+
+// ---- the street data -------------------------------------------------------------------------------------------------
 const pm = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", pm.tile);
-const tilesUrl = new URL(reg.archive, location.href).href;
+const tilesUrl = new URL(R.archive, location.href).href;
 
 function showError(text) {
-  const box = document.getElementById("sw-error");
+  const box = $("sw-error");
   if (!box.hidden) return;                       // the first message stands: it is the more specific one
-  if (text) document.getElementById("sw-error-text").textContent = text;
+  if (text) $("sw-error-text").textContent = text;
   box.hidden = false;
 }
 // The archive is read with our own range requests, not the library's FetchSource: that one compares ETags, and the host's cache
@@ -27,150 +34,254 @@ pm.add(new pmtiles.PMTiles({
   async getBytes(offset, length, signal) {
     const r = await fetch(tilesUrl, {signal, cache: noStore ? "no-store" : "default", headers: {Range: `bytes=${offset}-${offset + length - 1}`}});
     if (r.status !== 206) throw new Error(`street data: HTTP ${r.status}`);
-    if (Number((r.headers.get("Content-Range") || "").split("/")[1]) !== reg.archiveBytes) {
+    if (Number((r.headers.get("Content-Range") || "").split("/")[1]) !== R.archiveBytes) {
       showError("The map has been updated since this page was loaded.");
       throw new Error("street data: a different build");
     }
     return {data: await r.arrayBuffer()};
   }
 }));
-const esc = t => String(t).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
-const known = new Set(reg.gemeenten.map(g => g.id));
-const asked = (params.get("g") || "").split(",").filter(id => known.has(id));   // unknown ids are ignored
-let selected = new Set(asked.length ? asked : reg.initial);
-// streets are drawn from this zoom up (the archive holds none below it), so the page never lands further out
-const STREET_ZOOM = reg.streetZoom;
-const hadHash = location.hash.length > 1;      // a shared or reloaded view (#zoom/lat/lon) is kept as it is
+// ---- what is shown ---------------------------------------------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+const asked = (params.get("g") || "").toLowerCase().split(",").filter(byId);          // unknown ids are ignored
+const on = {};
+G.forEach(g => { on[g.id] = (asked.length ? asked : R.initial).includes(g.id); });
+const layers = {streets: true, buurten: true, paths: true, planned: true};
+const narrow = window.matchMedia("(max-width: 699px)");
+// what the last press was made with: touch has no hover, so a tap gets a card where a mouse click acts at once
+let pointer = window.matchMedia("(pointer: coarse)").matches ? "touch" : "mouse";
+
+// streets are drawn in three parts so the panel can switch paths and planned roads on and off:
+// p.w is absent for streets, "p" for paths (footway, cycleway, track...), "c" for roads under construction
+const PARTS = {streets: "", paths: "p", planned: "c"};
+const STREET_ZOOM = R.streetZoom;             // the archive holds no streets below this
+const selected = () => G.filter(g => on[g.id]);
+function streetFilter(w, coloured) {
+  return ["all", ["in", ["get", "gm"], ["literal", selected().map(g => g.id)]],
+          w ? ["==", ["get", "w"], w] : ["!", ["has", "w"]], coloured ? ["has", "col"] : ["!", ["has", "col"]]];
+}
+const GREY_LAYERS = Object.keys(PARTS).map(k => `grey-${k}`), COLOUR_LAYERS = Object.keys(PARTS).map(k => `col-${k}`);
+
+// the layers are part of the style from the start, so the streets do not wait for the basemap's tiles
+const buurtLayer = (id, type, more) => ({id, type, source: "sw", "source-layer": "buurten", ...more});
+const streetLayers = [false, true].flatMap(coloured => Object.entries(PARTS).map(([k, w]) => ({   // every grey one under every coloured one
+  id: `${coloured ? "col" : "grey"}-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: STREET_ZOOM, filter: streetFilter(w, coloured),
+  paint: coloured ? {"line-color": ["get", "col"], "line-width": 3, "line-opacity": 0.8} : {"line-color": "#9ca3af", "line-width": 1, "line-opacity": 0.5},
+})));
+const hadHash = location.hash.length > 1;      // read before the map is made: it writes the hash itself
 const map = new maplibregl.Map({
-  container: "map", center: [5.4515, 51.451], zoom: STREET_ZOOM, hash: true, attributionControl: {compact: false},
+  container: "map", center: [5.4515, 51.451], zoom: STREET_ZOOM, hash: true, attributionControl: false,
+  dragRotate: false, pitchWithRotate: false,
   style: {
     version: 8,
     sources: {
-      osm: {type: "raster", tiles: [reg.basemap.url], tileSize: 256, maxzoom: 19,
-            attribution: reg.basemap.credit + " | Data: OpenStreetMap (ODbL), CBS/PDOK (CC-BY 4.0), Wikidata (CC0)"},
-      sw: {type: "vector", url: "pmtiles://" + tilesUrl}
+      osm: {type: "raster", tiles: [R.basemap.url], tileSize: 256, maxzoom: 19, attribution: R.basemap.credit},
+      sw: {type: "vector", url: "pmtiles://" + tilesUrl},
     },
-    layers: [{id: "osm", type: "raster", source: "osm"}]
-  }
+    layers: [
+      {id: "osm", type: "raster", source: "osm"},
+      buurtLayer("buurt-fill", "fill", {paint: {"fill-color": ["case", ["has", "t"], ["get", "c"], "#000000"], "fill-opacity": ["case", ["has", "t"], 0.15, 0]}}),
+      buurtLayer("buurt-line", "line", {filter: ["has", "t"], paint: {"line-color": ["get", "c"], "line-width": 1}}),
+      buurtLayer("buurt-line-none", "line", {filter: ["!", ["has", "t"]], paint: {"line-color": "#6b7280", "line-width": 1, "line-dasharray": [4, 4]}}),
+      ...streetLayers,
+    ],
+  },
 });
+map.touchZoomRotate.disableRotation();
+map.keyboard.disableRotation();
+map.addControl(new maplibregl.AttributionControl({compact: false}), "bottom-right");
 map.addControl(new maplibregl.NavigationControl({showCompass: false}), "bottom-right");
 // never an empty map without a word: say so when the street data fails (basemap tile failures are left alone)
 map.on("error", e => {
   console.error(e.error || e);
   if (e.sourceId === "sw") showError();
 });
-document.getElementById("sw-reload").addEventListener("click", () => location.reload());
+$("sw-reload").addEventListener("click", () => location.reload());
 
-const wIs = v => v === "" ? ["!", ["has", "w"]] : ["==", ["get", "w"], v];
-const inSel = () => ["in", ["get", "gm"], ["literal", [...selected]]];
-// street parts: streets (no w), paths (w=p), planned roads (w=c); coloured = identified (has col)
-const parts = {streets: "", paths: "p", planned: "c"};
-
-map.on("load", () => {
-  map.addLayer({id: "buurt-fill", type: "fill", source: "sw", "source-layer": "buurten", filter: ["has", "t"],
-                paint: {"fill-color": ["get", "c"], "fill-opacity": 0.15}});
-  map.addLayer({id: "buurt-line", type: "line", source: "sw", "source-layer": "buurten",
-                paint: {"line-color": ["case", ["has", "t"], ["get", "c"], "#6b7280"], "line-width": 1}});
-  for (const [k, w] of Object.entries(parts)) {
-    const base = ["all", inSel(), wIs(w)];
-    map.addLayer({id: `grey-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: STREET_ZOOM,
-                  filter: [...base, ["!", ["has", "col"]]], paint: {"line-color": "#9ca3af", "line-width": 1, "line-opacity": 0.5}});
-    map.addLayer({id: `col-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: STREET_ZOOM,
-                  filter: [...base, ["has", "col"]], paint: {"line-color": ["get", "col"], "line-width": 3, "line-opacity": 0.8}});
-    map.addLayer({id: `hit-${k}`, type: "line", source: "sw", "source-layer": "streets", minzoom: STREET_ZOOM,
-                  filter: base, paint: {"line-width": 12, "line-opacity": 0}});
+let ready = false;                            // layers can be changed once the style is in
+function apply(refit) {
+  if (ready) {
+    for (const [k, w] of Object.entries(PARTS)) {
+      for (const [prefix, coloured] of [["grey", false], ["col", true]]) {
+        map.setFilter(`${prefix}-${k}`, streetFilter(w, coloured));
+        map.setLayoutProperty(`${prefix}-${k}`, "visibility", layers[k] ? "visible" : "none");
+      }
+    }
+    for (const id of ["buurt-fill", "buurt-line", "buurt-line-none"]) map.setLayoutProperty(id, "visibility", layers.buurten ? "visible" : "none");
   }
-  applySelection();
-  if (!hadHash) land();
-});
-
-function applySelection() {
-  for (const [k, w] of Object.entries(parts)) {
-    const base = ["all", inSel(), wIs(w)];
-    map.setFilter(`grey-${k}`, [...base, ["!", ["has", "col"]]]);
-    map.setFilter(`col-${k}`, [...base, ["has", "col"]]);
-    map.setFilter(`hit-${k}`, base);
-  }
-  document.getElementById("stats").textContent =
-    `${selected.size} gemeente${selected.size === 1 ? "" : "n"} shown, ${reg.gemeenten.filter(g => selected.has(g.id)).reduce((a, g) => a + g.streets, 0).toLocaleString()} streets`;
+  renderChips();
+  hint();
+  if (refit) fitSelection();
 }
-function fitSelected() {
-  const gs = reg.gemeenten.filter(g => selected.has(g.id));
-  if (!gs.length) return;
+map.once("style.load", () => { ready = true; apply(false); });
+
+// room to leave at the top left so that what we move to is not under the card
+function clearOfCard() {
+  const card = $("gm-panel").getBoundingClientRect();
+  return narrow.matches ? [12, Math.min(card.bottom + 8, map.getContainer().clientHeight / 3)] : [card.right + 8, 20];
+}
+function boundsOf(gemeenten) {
   const b = new maplibregl.LngLatBounds();
-  gs.forEach(g => { b.extend([g.bounds[0][1], g.bounds[0][0]]); b.extend([g.bounds[1][1], g.bounds[1][0]]); });
-  map.fitBounds(b, {padding: 40, animate: false});
+  gemeenten.forEach(g => { b.extend([g.bounds[0][1], g.bounds[0][0]]); b.extend([g.bounds[1][1], g.bounds[1][0]]); });
+  return b;
 }
-
+// the view follows the selected gemeenten' streets (the whole region if none are selected)
+function fitSelection() {
+  // on a wide screen the card covers one corner only: fit to the whole map there; on a narrow one it spans the top, so stay below it
+  const top = narrow.matches ? clearOfCard()[1] : 20;
+  map.fitBounds(boundsOf(selected().length ? selected() : G), {padding: {top, left: narrow.matches ? 12 : 20, right: 20, bottom: 40}, animate: false});
+}
 // the first view: the selection, but never so far out that its streets are not drawn (a phone fits a city below that)
 function land() {
-  fitSelected();
-  if (map.getZoom() >= STREET_ZOOM) return;
-  const g = reg.gemeenten.find(x => selected.has(x.id));
-  if (g) map.jumpTo({center: [(g.bounds[0][1] + g.bounds[1][1]) / 2, (g.bounds[0][0] + g.bounds[1][0]) / 2], zoom: STREET_ZOOM});
+  fitSelection();
+  if (map.getZoom() >= STREET_ZOOM || !selected().length) return;
+  map.jumpTo({center: boundsOf([selected()[0]]).getCenter(), zoom: STREET_ZOOM});
 }
-
-// the same text as the Leaflet map's tooltip and popup (src/map_templates/panel.js)
-function body(p, brief) {
-  const tier = p.t ? `<br><span class="sw-muted">Evidence tier ${p.t}: ${esc(reg.tiers[p.t])}</span>` : "";
-  let h = `<b>${esc(p.n)}</b><br>`;
-  if (p.e === undefined) {
-    if (p.t === undefined || p.t === 5) return h + esc(reg.unresolved) + (p.t === 5 && p.c && p.c !== "unresolved" ? `<br>Best guess: ${esc(p.c)}/${esc(p.s || "")}` : "") + tier;
-    return h + `No specific namesake identified<br>Kind: ${esc(p.c)}${p.s ? "/" + esc(p.s) : ""}` + tier;
-  }
-  h += `Likely named after: <b>${esc(p.e)}</b>` + (p.d ? " &mdash; " + esc(brief && p.d.length > 200 ? p.d.slice(0, 200).replace(/ +[^ ]*$/, "") + "…" : p.d) : "");
-  if (p.u && !brief && /^https?:\/\//.test(p.u)) h += ` &nbsp;<a href="${esc(p.u)}" target="_blank" rel="noopener">[source]</a>`;
-  return h + `<br>Category: ${esc(p.c)}/${esc(p.s || "")}` + (p.b === "wikidata_unconfirmed" ? "" : ` &middot; confidence: ${esc(p.l)} (${esc(p.f)})`)
-    + `<br>Basis: ${esc(reg.basis[p.b] || p.b || "unknown")}` + tier;
+// further out there are no streets to draw: say so, with the way back
+function hint() {
+  $("sw-zoomin").hidden = !(selected().length && map.getZoom() < STREET_ZOOM);
 }
+map.on("zoom", hint);
+$("sw-zoomin").addEventListener("click", () => map.easeTo({zoom: STREET_ZOOM}));
 
-const tip = new maplibregl.Popup({closeButton: false, closeOnClick: false, offset: 8});
-const hitLayers = Object.keys(parts).map(k => `hit-${k}`);
+// ---- tags and the list -----------------------------------------------------------------------------------------------
+function sync() {
+  all(".gm-check").forEach(c => { c.checked = on[c.dataset.g]; });
+}
+// one tag per shown gemeente, the most recently added ones first in line; the rest are counted and live in the full list
+let recent = [];
+const CHIPS = 3;
+function renderChips() {
+  recent = recent.filter(id => on[id]);
+  selected().forEach(g => { if (!recent.includes(g.id)) recent.push(g.id); });
+  const shown = recent.slice(-CHIPS), more = recent.length - shown.length;
+  let html = shown.map(id => {
+    const name = esc(byId(id).name);
+    return `<button type="button" class="sw-chip" data-g="${esc(id)}" aria-label="Remove ${name}" title="Remove ${name}">${name} <span aria-hidden="true">✕</span></button>`;
+  }).join("");
+  if (more > 0) html += `<button type="button" class="sw-chip sw-chip-more" data-more="1">+${Number(more)} more</button>`;
+  if (!recent.length) html = '<span class="sw-muted">No gemeente shown</span>';
+  const box = $("gm-chips");
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+const fold = t => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+// ---- panels: the gemeente list, layers and legend open on request, one at a time -------------------------------------
+let opener = null;
+function closePanels(refocus) {
+  all(".sw-pop").forEach(el => { el.hidden = true; });
+  all("[data-panel]").forEach(b => b.setAttribute("aria-expanded", "false"));
+  document.body.classList.remove("sw-open");
+  if (refocus && opener && opener.isConnected) opener.focus();
+}
+function openPanel(id, from) {
+  const el = $(id), wasOpen = !el.hidden;
+  closePanels(); closeTap();
+  if (wasOpen) return;
+  opener = from; el.hidden = false; document.body.classList.add("sw-open");
+  all(`[data-panel="${id}"]`).forEach(b => b.setAttribute("aria-expanded", "true"));
+  // focus the close button, not the filter: on a phone, focusing a text box would open the keyboard over the list
+  el.querySelector(".sw-close").focus();
+}
+all("[data-panel]").forEach(b => b.addEventListener("click", () => openPanel(b.dataset.panel, b)));
+all(".sw-close").forEach(b => b.addEventListener("click", () => closePanels(true)));
+$("gm-chips").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.more) return openPanel("gm-list", $("gm-all"));
+  on[b.dataset.g] = false; sync(); apply(false);                 // removing a tag leaves the view where it is
+});
+$("gm-filter").addEventListener("input", function () {
+  const q = fold(this.value.trim());
+  all("#gm-list .gm-row").forEach(row => { row.hidden = !!q && !fold(byId(row.querySelector(".gm-check").dataset.g).name).includes(q); });
+});
+all(".gm-check").forEach(c => c.addEventListener("change", () => { on[c.dataset.g] = c.checked; apply(true); }));
+all(".gm-only").forEach(a => a.addEventListener("click", e => {
+  e.preventDefault();
+  G.forEach(g => { on[g.id] = g.id === a.dataset.g; });
+  sync(); apply(true);
+}));
+all(".ly-check").forEach(c => c.addEventListener("change", () => { layers[c.dataset.l] = c.checked; apply(false); }));
+
+// ---- the tap card: what a buurt of a gemeente that is not shown is, and the button that shows it ----------------------
+let tapped = null;
+const tap = $("sw-tap");
+const noTheme = p => p.o ? "No naming theme (no named streets here)." : "Naming theme not yet analysed.";
+function showTap(p) {
+  const g = byId(p.gm);
+  closePanels(); tapped = p.gm;
+  tap.querySelector(".sw-tap-name b").textContent = p.n;
+  tap.querySelector(".sw-tap-name span").textContent = g.name;
+  tap.querySelector(".sw-tap-text").textContent = p.t !== undefined ? p.t : noTheme(p);
+  $("sw-tap-add").textContent = `Show the ${g.streets.toLocaleString("en")} streets of ${g.name}`;
+  tap.hidden = false; document.body.classList.add("sw-tapping");
+}
+function closeTap() { tap.hidden = true; tapped = null; document.body.classList.remove("sw-tapping"); }
+// a click on a buurt of a gemeente that is not shown adds it to the selection; the view stays where the user is looking
+function addGemeente(id) {
+  if (on[id] === false) { on[id] = true; sync(); apply(false); }
+}
+$("sw-tap-add").addEventListener("click", () => { const id = tapped; closeTap(); addGemeente(id); });
+$("sw-tap-close").addEventListener("click", closeTap);
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closePanels(true); closeTap(); closePopup(); tip.remove(); } });
+
+// ---- pointing at the map ---------------------------------------------------------------------------------------------
+// The visible line is thin; what can be pointed at is wider. An identified (coloured) street wins within 5 px, so a grey one
+// running alongside never takes it; otherwise any street within 7 px.
+function around(point, r, layerIds) {
+  if (!ready || map.getZoom() < STREET_ZOOM) return null;
+  const box = [[point.x - r, point.y - r], [point.x + r, point.y + r]];
+  return map.queryRenderedFeatures(box, {layers: layerIds})[0] || null;
+}
+const streetAt = point => around(point, 5, COLOUR_LAYERS) || around(point, 7, GREY_LAYERS) || around(point, 7, COLOUR_LAYERS);
+function buurtAt(point) {
+  if (!ready || !layers.buurten) return null;
+  const f = map.queryRenderedFeatures(point, {layers: ["buurt-fill"]})[0];
+  return f ? f.properties : null;
+}
+const asStreet = f => ({properties: {...f.properties, g: f.properties.gm}});       // popup.js knows a street's gemeente as `g`
+
+const tip = new maplibregl.Popup({closeButton: false, closeOnClick: false, focusAfterOpen: false, className: "street-tip", maxWidth: "340px", offset: 10});
+let popup = null;
+function closePopup() { if (popup) { popup.remove(); popup = null; } }
+function openPopup(at, html) {
+  closePopup(); tip.remove();
+  popup = new maplibregl.Popup({maxWidth: "320px", focusAfterOpen: false}).setLngLat(at).setHTML(html).addTo(map);
+}
+function buurtTip(p) {
+  const text = p.t !== undefined ? `${esc(p.n)}: ${esc(p.t)}`
+    : `${esc(p.n)} (${esc(p.w)}): ${p.o ? "no theme assigned (no named streets here)" : "naming theme not yet analyzed"}`;
+  return on[p.gm] ? text : `${text}<br><small>Click to also show the streets of ${esc(byId(p.gm).name)}</small>`;
+}
+map.getCanvasContainer().addEventListener("pointerdown", e => { pointer = e.pointerType || pointer; }, true);
 map.on("mousemove", e => {
-  const f = map.queryRenderedFeatures(e.point, {layers: hitLayers})[0];
-  map.getCanvas().style.cursor = f ? "pointer" : "";
-  if (f) tip.setLngLat(e.lngLat).setHTML(body(f.properties, true)).addTo(map); else tip.remove();
+  if (pointer !== "mouse" && !window.matchMedia("(hover: hover)").matches) return;     // a tap also fires mouse events
+  const street = streetAt(e.point), buurt = street ? null : buurtAt(e.point);
+  map.getCanvas().style.cursor = street || buurt ? "pointer" : "";
+  if (street) tip.setLngLat(e.lngLat).setHTML(tpl(asStreet(street), true)).addTo(map);
+  else if (buurt) tip.setLngLat(e.lngLat).setHTML(buurtTip(buurt)).addTo(map);
+  else tip.remove();
 });
+map.on("mouseout", () => tip.remove());
+map.on("movestart", () => tip.remove());
 map.on("click", e => {
-  const f = map.queryRenderedFeatures(e.point, {layers: hitLayers})[0];
-  if (f) { tip.remove(); new maplibregl.Popup().setLngLat(e.lngLat).setHTML(body(f.properties, false)).addTo(map); return; }
-  const b = map.queryRenderedFeatures(e.point, {layers: ["buurt-fill", "buurt-line"]})[0];
-  if (b && !selected.has(b.properties.gm)) { selected.add(b.properties.gm); applySelection(); syncList(); }
+  closePanels(); closeTap(); tip.remove();
+  const street = streetAt(e.point);
+  if (street) return openPopup(e.lngLat, tpl(asStreet(street)));
+  closePopup();
+  const p = buurtAt(e.point);
+  if (!p) return;
+  if (on[p.gm] === false) return pointer === "mouse" ? addGemeente(p.gm) : showTap(p);
+  if (p.t !== undefined) openPopup(e.lngLat, `<b>${esc(p.n)}</b> (${esc(p.w)})<br>${esc(p.t)}<br>confidence: ${esc(p.f)}`);
 });
 
-for (const [k] of Object.entries(parts)) {
-  document.getElementById("l-" + k).addEventListener("change", ev => {
-    for (const p of ["grey", "col", "hit"]) map.setLayoutProperty(`${p}-${k}`, "visibility", ev.target.checked ? "visible" : "none");
-  });
-}
-document.getElementById("l-buurten").addEventListener("change", ev => {
-  for (const id of ["buurt-fill", "buurt-line"]) map.setLayoutProperty(id, "visibility", ev.target.checked ? "visible" : "none");
-});
-
-const list = document.getElementById("list");
-function syncList() {
-  const f = document.getElementById("filter").value.trim().toLowerCase();
-  list.textContent = "";
-  for (const g of reg.gemeenten) {
-    if (f && !g.name.toLowerCase().includes(f)) continue;
-    // built as elements, not markup: nothing from the settings is read as HTML
-    const l = document.createElement("label"), box = document.createElement("input"), count = document.createElement("span");
-    box.type = "checkbox";
-    box.dataset.g = g.id;
-    box.checked = selected.has(g.id);
-    count.className = "sw-muted";
-    count.textContent = g.streets.toLocaleString();
-    l.append(box, ` ${g.name} `, count);
-    list.appendChild(l);
-  }
-}
-list.addEventListener("change", ev => {
-  const g = ev.target.dataset.g;
-  if (ev.target.checked) selected.add(g); else selected.delete(g);
-  applySelection();
-  if (ev.target.checked) fitSelected();
-});
-document.getElementById("filter").addEventListener("input", syncList);
-syncList();
-window.swMap = map;   // for checks in the browser console
+// ---- start -----------------------------------------------------------------------------------------------------------
+const foot = document.querySelector(".sw-foot");
+if (foot) $("sw-credits").textContent = foot.textContent;
+sync();
+all(".ly-check").forEach(c => { c.checked = layers[c.dataset.l]; });
+renderChips();
+if (!hadHash) land();                        // a shared or reloaded view (#zoom/lat/lon) is kept as it is
+hint();
+window.swMap = map;                          // for checks in the browser console

@@ -1,0 +1,60 @@
+"""The MapLibre map (core#45): a static site in build/output/maplibre/, built beside the Leaflet map when MAP_RENDERER is "maplibre".
+
+  index.html            the page: markup, style and script from src/map_templates/gl/, with its settings inline
+  tiles/map-*.pmtiles   streets and buurten (tiles.py)
+  assets/vendor/        MapLibre GL JS and PMTiles at pinned versions, with their licences (src/map_vendor/)
+  assets/fonts/         the fonts the stylesheet asks for
+  data/lookup/          the name lists the website's contribution form reads (unchanged contract)
+  PROVENANCE.json
+
+It needs a web server that answers range requests (src/serve.py locally), so unlike the Leaflet map it cannot be opened from disk."""
+from __future__ import annotations
+
+import json
+import shutil
+from html import escape
+from pathlib import Path
+
+import config
+import map_page
+import tiles
+
+VENDOR = Path(__file__).resolve().parent / "map_vendor"
+TEMPLATES = map_page.TEMPLATES / "gl"
+SITE_DIR = "maplibre"                 # under config.OUTPUT
+
+
+def page(registry: list[dict], render: dict, initial: list[str], archive: str, provenance_line: str) -> str:
+    """The page with its placeholders filled. `archive` is the tile file's path relative to the page."""
+    settings = {"gemeenten": [{k: g[k] for k in ("id", "name", "streets", "bounds", "rv") if k in g} for g in registry],
+                "initial": initial, "archive": archive, "streetZoom": tiles.STREET_ZOOM,
+                "basemap": {"url": config.TILE_URL, "credit": config.TILE_ATTRIBUTION},
+                **{k: render[k] for k in ("basis", "tiers", "unresolved", "sheetBase", "formUrl")}}
+    # "</" cannot appear inside the inline JSON, or a name could end the script element
+    data = json.dumps(settings, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+    fill = {"__TITLE__": "Straatwijsheid: " + map_page.TAGLINE, "__HEAD__": map_page.seo_head() + map_page.icon_head(),
+            "__STYLE__": (map_page.DESIGN / "fonts.css").read_text(encoding="utf-8") + (map_page.DESIGN / "tokens.css").read_text(encoding="utf-8")
+                         + (TEMPLATES / "map.css").read_text(encoding="utf-8"),
+            "__SITE_URL__": map_page.SITE_URL, "__PROVENANCE__": escape(provenance_line), "__SCRIPT__": (TEMPLATES / "map.js").read_text(encoding="utf-8"),
+            "__SETTINGS__": data}
+    out = (TEMPLATES / "index.html").read_text(encoding="utf-8")
+    for key, value in fill.items():           # the settings last: street names are not scanned for placeholders
+        out = out.replace(key, value)
+    return out
+
+
+def build(feats: dict, bfeats: dict, registry: list[dict], render: dict, initial: list[str], provenance_line: str) -> Path:
+    """Writes the site into build/output/maplibre/ (rewritten completely) and returns it. Run after write_data: it takes its name lists."""
+    site = config.OUTPUT / SITE_DIR
+    tiles.require_tools()
+    shutil.rmtree(site, ignore_errors=True)
+    site.mkdir(parents=True)
+    archive = tiles.build(feats, bfeats, render["palette"], site / "tiles")
+    shutil.copytree(VENDOR, site / "assets" / "vendor")
+    shutil.copytree(map_page.DESIGN / "fonts", site / "assets" / "fonts")
+    shutil.copytree(config.OUTPUT / "data" / "lookup", site / "data" / "lookup")
+    prov = config.OUTPUT / "PROVENANCE.json"
+    if prov.exists():
+        shutil.copy(prov, site / "PROVENANCE.json")
+    (site / "index.html").write_text(page(registry, render, initial, f"tiles/{archive.name}", provenance_line), encoding="utf-8")
+    return site

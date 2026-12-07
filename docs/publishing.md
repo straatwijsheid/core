@@ -50,6 +50,19 @@ Read the limits with the numbers: tagged streets are mostly well-known names, so
 
 `src/audit.py` keeps 200 streets, drawn once from those the map claims something about (tiers 1-4), with the groups most likely to be wrong sampled more heavily, plus an optional Eindhoven set reported separately. The sample and the sheets live in the knowledge repository under `audit/` (see its README). `audit.py score` gives the accuracy per group, an overall figure weighted back to the true share of each group, and lists judged answers that have changed since the sample was drawn: after a rule change, look first at the ones that were right. The sheets hide the evidence tier and source. The sample is never redrawn to suit a change; streets in it must not be corrected *because* they are in it without saying so, or the figure stops describing the rest of the map.
 
+## The tiled map (staging only, core#45)
+
+The map is moving from Leaflet to MapLibre with vector tiles. Until cutover the Leaflet map above is the live one; the tiled map is built only on request and goes only to staging, <https://maps-dev.straatwijsheid.nl> (repository `straatwijsheid/maps-dev`). It needs `brew install tippecanoe pmtiles`.
+
+```bash
+MAP_RENDERER=maplibre .venv/bin/python src/build_map.py      # also writes build/output/maplibre/
+.venv/bin/python src/serve.py                                # preview at http://127.0.0.1:8772/ (range requests; it cannot be opened from disk)
+MAP_RENDERER=maplibre .venv/bin/python src/package_map.py    # build/dist/straatwijsheid-map-maplibre.zip
+.venv/bin/python src/stage_map.py                            # adds the pre-production banner and noindex; add --publish to deploy to staging
+```
+
+The package has its own name, so `publish map` (which takes `straatwijsheid-map.zip`) cannot put it on the live site. The tile archive is named by its content hash, because the host caches files for a while. The libraries are in the package (`assets/vendor/`), not loaded from a CDN. Visitors need a browser with WebGL2; others get a message.
+
 ## What is in the package
 
 `index.html` (the map), `data/` (per-gemeente data, the buurt polygons and the search index, each as plain `.js` and pre-gzipped `.js.gz`; and `data/lookup/v1/`, the plain `.json` name lists the website's contribution form reads, see [map.md](map.md)), `assets/` (the Overpass fonts and their licence), `PROVENANCE.json`, `.nojekyll`. Not the CSVs or the reports: they are separate downloads.

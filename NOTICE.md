@@ -46,6 +46,10 @@ The golden test fixture in `tests/fixture/` contains street *names* and our clas
 
 The repositories hold no personal data about contributors beyond git commit metadata (author name and email). Namesakes in the data are overwhelmingly historical or public figures; contributors should not add private details about living private individuals to review sheets.
 
+## Map libraries
+
+The tiled map (core#45) ships **MapLibre GL JS** 6.21.0 (BSD-3-Clause) and **PMTiles** 4.5.0 (BSD-3-Clause), copied unchanged into `src/map_vendor/` with their licence files, which are published with the map.
+
 ## Fonts
 
 The map uses **Overpass** (https://overpassfont.org), under the SIL Open Font License 1.1; the licence is in `src/map_design/fonts/OFL.txt` and is published with the map.

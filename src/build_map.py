@@ -48,7 +48,8 @@ def main():
     m.get_root().html.add_child(folium.Element(gemeente_panel(registry, m.get_name(), render, initial)))
     m.get_root().html.add_child(folium.Element(legend()))
     import provenance
-    m.get_root().html.add_child(folium.Element(footer(provenance.line(provenance.write()))))
+    prov_line = provenance.line(provenance.write())
+    m.get_root().html.add_child(folium.Element(footer(prov_line)))
 
     out_path = config.OUTPUT / "streets_map.html"
     m.save(str(out_path))
@@ -56,6 +57,10 @@ def main():
     if "<html>" in html:                         # folium writes a bare <html>: declare the language
         out_path.write_text(html.replace("<html>", '<html lang="en">', 1), encoding="utf-8")
     print(f"Wrote {out_path}")
+
+    if config.MAP_RENDERER == "maplibre":        # the tiled map, beside the Leaflet one (core#45); published only to staging
+        import map_gl
+        print(f"Wrote {map_gl.build(feats, bfeats, registry, render, initial, prov_line)}")
 
 
 if __name__ == "__main__":

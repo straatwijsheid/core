@@ -13,6 +13,7 @@ personal details such as the Wikidata contact) > default. `config.example.toml` 
   OSM extract dir    OSM_EXTRACT_DIR         osm_extract_dir         <build>/raw/extract
   help/guide page    GUIDE_URL               guide_url               https://straatwijsheid.nl/meedoen/   (linked from the map and from every review sheet)
   map opens on       MAP_DEFAULT_GEMEENTE    map_default_gemeente    Eindhoven   (a gemeente name or CBS code; if unknown, all are shown)
+  map renderer       MAP_RENDERER            map_renderer            leaflet   ("maplibre" also builds the tiled map into output/maplibre/)
   basemap tile URL   TILE_URL                tile_url                https://tile.openstreetmap.org/{z}/{x}/{y}.png   (TILE_ATTRIBUTION / tile_attribution: the credit the provider requires)
 
 Rebuildable data lives under the build directory: raw/ enriched/ output/ cache/ names/. `python src/config.py` prints the resolved settings (the contact is only shown as set / not set).
@@ -57,6 +58,9 @@ OVERPASS_URL = setting("OVERPASS_URL", "overpass_url", "https://overpass-api.de/
 # One stable address for "how do I help": the Take part page on the website (it links to the review guide and, without GitHub, the form).
 GUIDE_URL = setting("GUIDE_URL", "guide_url", "https://straatwijsheid.nl/meedoen/")
 MAP_DEFAULT_GEMEENTE = setting("MAP_DEFAULT_GEMEENTE", "map_default_gemeente", "Eindhoven")   # switched on when the map opens
+MAP_RENDERER = setting("MAP_RENDERER", "map_renderer", "leaflet")             # "maplibre" also builds the tiled map (core#45), for staging
+if MAP_RENDERER not in ("leaflet", "maplibre"):
+    raise ValueError(f'map_renderer must be "leaflet" or "maplibre", not {MAP_RENDERER!r}')
 TILE_URL = setting("TILE_URL", "tile_url", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
 TILE_ATTRIBUTION = setting("TILE_ATTRIBUTION", "tile_attribution", '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors')
 

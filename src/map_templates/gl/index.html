@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+__HEAD__<link rel="stylesheet" href="assets/vendor/maplibre-gl.css">
+<style>
+__STYLE__</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="card">
+  <h1><a href="__SITE_URL__">Straatwijsheid</a></h1>
+  <div class="sw-layers">
+    <label><input type="checkbox" id="l-streets" checked> Streets</label>
+    <label><input type="checkbox" id="l-paths" checked> Paths</label>
+    <label><input type="checkbox" id="l-planned" checked> Roads under construction</label>
+    <label><input type="checkbox" id="l-buurten" checked> Buurt themes</label>
+  </div>
+  <input type="search" id="filter" placeholder="Filter the gemeenten" aria-label="Filter the gemeenten">
+  <div id="list"></div>
+  <div id="stats" aria-live="polite"></div>
+  <div id="sw-foot">__PROVENANCE__</div>
+</div>
+<script src="assets/vendor/pmtiles.js"></script>
+<script type="application/json" id="sw-settings">__SETTINGS__</script>
+<script type="module">
+__SCRIPT__</script>
+</body>
+</html>

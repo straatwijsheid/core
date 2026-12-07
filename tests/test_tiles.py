@@ -95,6 +95,8 @@ with tempfile.TemporaryDirectory() as tmp:
         raise AssertionError("a name with a line break was accepted")
     except SystemExit:
         pass
+# "publish map" adds the analytics script before the first </body> (.github/workflows/pages.yml): there must be one, the page's own
+assert html.count("</body>") == 1 and html.rstrip().endswith("</html>")
 for needed in ('id="gm-q"', 'id="gm-results"', 'id="sw-home"'):
     assert needed in html, needed
 # MapLibre writes the #zoom/lat/lon hash as soon as the map exists: whether the visitor brought one is read before that

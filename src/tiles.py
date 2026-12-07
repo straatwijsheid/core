@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 STREET_ZOOM = 11      # the archive holds no streets below this, so the page never lands further out
-BUURT_ZOOM = 6        # nothing at all below this: the whole country on a phone is about zoom 6
+BUURT_ZOOM = 5       # nothing at all below this: the whole country on a narrow phone is just under zoom 6
 MAX_ZOOM = 15         # the page overzooms from here
 
 

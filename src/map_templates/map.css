@@ -127,6 +127,8 @@ html, body, .leaflet-container, .leaflet-container button, .leaflet-container in
 }
 /* leave room for Leaflet's credit box in the bottom right corner, so it does not cover the end of the line */
 @media (min-width: 700px) { .sw-foot { padding-right: 300px; } .leaflet-bottom.leaflet-right { bottom: 0; } }
+/* one copy of the data credits: the legend carries them only where the line is not shown (narrow screens, in a frame) */
+@media (min-width: 700px) { body:not(.sw-embed) #sw-credits { display: none; } }
 
 /* in a frame: no provenance line (it is in the legend panel), so the key moves down */
 .sw-embed .sw-foot { display: none; }

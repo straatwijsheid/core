@@ -26,16 +26,24 @@ with tempfile.TemporaryDirectory() as d:
     assert b["gm"] == "gm0001" and "g" not in b
 assert coloured["properties"]["k"] == 1 and "gm" not in coloured["properties"] and buurt["properties"]["g"] == "gm0001"   # the input is not changed
 
+# the archive keeps one name and the content hash goes in the query, so a stale or still-open page does not meet a 404
+with tempfile.TemporaryDirectory() as d:
+    a = Path(d) / tiles.ARCHIVE
+    a.write_bytes(b"one")
+    first = tiles.versioned(a)
+    a.write_bytes(b"two")
+    assert tiles.ARCHIVE == "map.pmtiles" and first.startswith("map.pmtiles?v=") and tiles.versioned(a) != first
+
 # the page: every placeholder filled, nothing loaded from a CDN, a name cannot break out of the inline settings
 registry = [{"id": "gm0001", "name": "</script><b>x", "streets": 2, "bounds": [[51.3, 5.3], [51.4, 5.4]], "rv": "x/REVIEW.md"}]
 render = {"palette": [], "basis": {}, "tiers": {}, "gray": {}, "unresolved": "u", "sheetBase": "s", "formUrl": "https://example.org/"}
-html = map_gl.page(registry, render, ["gm0001"], "tiles/map-abc.pmtiles", "Built <today>.")
+html = map_gl.page(registry, render, ["gm0001"], "tiles/map.pmtiles?v=abc", "Built <today>.")
 assert not re.findall(r"__[A-Z_]+__", html), re.findall(r"__[A-Z_]+__", html)
 assert not re.findall(r'(?:src|href)="https://(?:cdn|unpkg|cdnjs)', html) and "jsdelivr" not in html
 settings = html.split('<script type="application/json" id="sw-settings">')[1].split("</script>")[0]
 s = json.loads(settings)
-assert s["gemeenten"][0]["name"] == "</script><b>x" and s["archive"] == "tiles/map-abc.pmtiles" and s["streetZoom"] == tiles.STREET_ZOOM
-assert "Built &lt;today&gt;." in html
+assert s["gemeenten"][0]["name"] == "</script><b>x" and s["archive"] == "tiles/map.pmtiles?v=abc" and s["streetZoom"] == tiles.STREET_ZOOM
+assert "Built &lt;today&gt;." in html and 'id="sw-error"' in html
 for name in ("maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css", "pmtiles.js", "maplibre-gl.LICENSE.txt", "pmtiles.LICENSE.txt"):
     assert (map_gl.VENDOR / name).stat().st_size > 0, name
 

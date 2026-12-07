@@ -61,7 +61,7 @@ MAP_RENDERER=maplibre .venv/bin/python src/package_map.py    # build/dist/straat
 .venv/bin/python src/stage_map.py                            # adds the pre-production banner and noindex; add --publish to deploy to staging
 ```
 
-The package has its own name, so `publish map` (which takes `straatwijsheid-map.zip`) cannot put it on the live site. The tile archive is named by its content hash, because the host caches files for a while. The libraries are in the package (`assets/vendor/`), not loaded from a CDN. Visitors need a browser with WebGL2; others get a message.
+The package has its own name, so `publish map` (which takes `straatwijsheid-map.zip`) cannot put it on the live site. The tile archive keeps one file name and the page asks for it with its content hash as a query: the host caches files for a while, and a cached or still-open page must still find the file after a new deploy. The libraries are in the package (`assets/vendor/`), not loaded from a CDN. Visitors need a browser with WebGL2; others get a message.
 
 ## What is in the package
 

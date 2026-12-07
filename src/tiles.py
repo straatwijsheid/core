@@ -46,9 +46,19 @@ def require_tools() -> None:
         raise SystemExit(f"The MapLibre map needs {' and '.join(missing)}: brew install tippecanoe pmtiles")
 
 
+ARCHIVE = "map.pmtiles"
+
+
+def versioned(archive: Path) -> str:
+    """The archive's address for the page: its fixed name plus its content hash as a query the host ignores. A new page gets a new
+    address, so nothing cached for an older archive is reused; an old page (cached, or left open across a deploy) still finds a file,
+    and the PMTiles library sees the changed ETag and reads its directory again. (A hash in the file name instead left such pages with
+    a 404 and an empty map.)"""
+    return f"{archive.name}?v={hashlib.sha256(archive.read_bytes()).hexdigest()[:12]}"
+
+
 def build(feats: dict, bfeats: dict, palette: list, to_dir: Path) -> Path:
-    """Builds the archive into to_dir as map-<content hash>.pmtiles and returns its path. The name changes with the content: the host
-    caches files for a while, and a page must never range-read a newer archive at an older one's offsets."""
+    """Builds the archive into to_dir and returns its path."""
     require_tools()
     to_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -60,7 +70,6 @@ def build(feats: dict, bfeats: dict, palette: list, to_dir: Path) -> Path:
                         "-L", layer("streets", STREET_ZOOM), "-L", layer("buurten", 8)], check=True)
         subprocess.run(["pmtiles", "convert", str(tmp / "map.mbtiles"), str(tmp / "map.pmtiles")], check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
-        digest = hashlib.sha256((tmp / "map.pmtiles").read_bytes()).hexdigest()[:12]
-        out = to_dir / f"map-{digest}.pmtiles"
+        out = to_dir / ARCHIVE
         shutil.move(tmp / "map.pmtiles", out)
     return out

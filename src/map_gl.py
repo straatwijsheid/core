@@ -1,7 +1,7 @@
 """The MapLibre map (core#45): a static site in build/output/maplibre/, built beside the Leaflet map when MAP_RENDERER is "maplibre".
 
   index.html            the page: markup, style and script from src/map_templates/gl/, with its settings inline
-  tiles/map-*.pmtiles   streets and buurten (tiles.py)
+  tiles/map.pmtiles     streets and buurten (tiles.py); the page asks for it with ?v=<content hash>
   assets/vendor/        MapLibre GL JS and PMTiles at pinned versions, with their licences (src/map_vendor/)
   assets/fonts/         the fonts the stylesheet asks for
   data/lookup/          the name lists the website's contribution form reads (unchanged contract)
@@ -56,5 +56,5 @@ def build(feats: dict, bfeats: dict, registry: list[dict], render: dict, initial
     prov = config.OUTPUT / "PROVENANCE.json"
     if prov.exists():
         shutil.copy(prov, site / "PROVENANCE.json")
-    (site / "index.html").write_text(page(registry, render, initial, f"tiles/{archive.name}", provenance_line), encoding="utf-8")
+    (site / "index.html").write_text(page(registry, render, initial, f"tiles/{tiles.versioned(archive)}", provenance_line), encoding="utf-8")
     return site

@@ -32,6 +32,12 @@ const map = new maplibregl.Map({
   }
 });
 map.addControl(new maplibregl.NavigationControl({showCompass: false}), "bottom-right");
+// never an empty map without a word: say so when the street data fails (basemap tile failures are left alone)
+map.on("error", e => {
+  console.error(e.error || e);
+  if (e.sourceId === "sw") document.getElementById("sw-error").hidden = false;
+});
+document.getElementById("sw-reload").addEventListener("click", () => location.reload());
 
 const wIs = v => v === "" ? ["!", ["has", "w"]] : ["==", ["get", "w"], v];
 const inSel = () => ["in", ["get", "gm"], ["literal", [...selected]]];

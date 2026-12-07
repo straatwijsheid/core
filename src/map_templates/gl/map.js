@@ -29,29 +29,37 @@ function showError(text) {
 // nodes give different ETags for one unchanged file. What tells a different build apart here is the file's size, which the page knows.
 // Chrome on Windows is kept from caching the ranges, as the library does for it.
 const noStore = /Windows/.test(navigator.userAgent) && /Chrome|Edg/.test(navigator.userAgent);
-// A request that fails, or comes back as the whole file (200) instead of the asked-for part, is made once more past the browser's
-// cache before giving up. The cache can cause both: it holds parts of the file and asks "only if unchanged", and after a deploy,
-// or from a cache node with another ETag, the answer does not fit what it holds. A request the map itself dropped is not repeated.
+// A request that fails (when sent or while the answer is read), or comes back as the whole file (200) instead of the asked-for part,
+// is made once more past the browser's cache before giving up: the cache holds parts of the file and asks "only if unchanged",
+// and after a deploy, or from a cache node with another ETag, the answer may not fit what it holds. A request the map itself
+// dropped is not repeated.
 async function readRange(url, range, signal, cache) {
-  const ask = how => fetch(url, {signal, cache: how, headers: {Range: range}});
-  const r = await ask(cache).catch(e => {
+  const ask = async how => {
+    const r = await fetch(url, {signal, cache: how, headers: {Range: range}});
+    if (r.status !== 206) {
+      if (r.body) r.body.cancel();
+      return {status: r.status};
+    }
+    return {status: 206, total: Number((r.headers.get("Content-Range") || "").split("/")[1]), data: await r.arrayBuffer()};
+  };
+  const first = await ask(cache).catch(async e => {
     if (signal && signal.aborted) throw e;
+    console.warn(`street data ${range}: ${e.message}; asking again`);
+    await new Promise(done => setTimeout(done, 500));
     return ask("no-store");
   });
-  if (r.status === 206 || cache === "no-store") return r;
-  if (r.body) r.body.cancel();
-  return ask("no-store");
+  return first.status === 206 || cache === "no-store" ? first : ask("no-store");
 }
 pm.add(new pmtiles.PMTiles({
   getKey: () => tilesUrl,
   async getBytes(offset, length, signal) {
     const r = await readRange(tilesUrl, `bytes=${offset}-${offset + length - 1}`, signal, noStore ? "no-store" : "default");
     if (r.status !== 206) throw new Error(`street data: HTTP ${r.status}`);
-    if (Number((r.headers.get("Content-Range") || "").split("/")[1]) !== R.archiveBytes) {
+    if (r.total !== R.archiveBytes) {
       showError("The map has been updated since this page was loaded.");
       throw new Error("street data: a different build");
     }
-    return {data: await r.arrayBuffer()};
+    return {data: r.data};
   }
 }));
 

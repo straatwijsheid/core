@@ -228,7 +228,7 @@ all(".gm-check").forEach(c => c.addEventListener("change", () => { on[c.dataset.
 all(".gm-only").forEach(a => a.addEventListener("click", e => {
   e.preventDefault();
   G.forEach(g => { on[g.id] = g.id === a.dataset.g; });
-  sync(); apply(true);
+  sync(); apply(false); land();                 // "only" is a request to see that gemeente's streets
 }));
 all(".ly-check").forEach(c => c.addEventListener("change", () => { layers[c.dataset.l] = c.checked; apply(false); }));
 
@@ -273,9 +273,25 @@ const asStreet = f => ({properties: {...f.properties, g: f.properties.gm}});    
 const tip = new maplibregl.Popup({closeButton: false, closeOnClick: false, focusAfterOpen: false, className: "street-tip", maxWidth: "340px", offset: 10});
 let popup = null;
 function closePopup() { if (popup) { popup.remove(); popup = null; } }
-function openPopup(at, html, options) {
+// A popup opens upwards, as on the Leaflet page, and the map then moves just far enough to show all of it, clear of the card.
+// (Left to choose its own side, MapLibre keeps inside the map but not out from under the card.)
+function openPopup(at, html) {
   closePopup(); tip.remove();
-  popup = new maplibregl.Popup({maxWidth: "320px", focusAfterOpen: false, ...options}).setLngLat(at).setHTML(html).addTo(map);
+  popup = new maplibregl.Popup({maxWidth: "320px", focusAfterOpen: false, anchor: "bottom"}).setLngLat(at).setHTML(html).addTo(map);
+  keepInView(popup);
+}
+function keepInView(p) {
+  if (map.isMoving()) return map.once("moveend", () => { if (p === popup) keepInView(p); });   // a search is still on its way there
+  const el = p.getElement().getBoundingClientRect(), box = map.getContainer().getBoundingClientRect();
+  const card = $("gm-panel").getBoundingClientRect(), edge = 8, floor = box.bottom - 36;      // 36: the credit and footer lines
+  let dx = Math.max(0, box.left + edge - el.left) || Math.min(0, box.right - edge - el.right);   // how far the popup has to move
+  let dy = Math.max(0, box.top + edge - el.top) || Math.min(0, floor - el.bottom);
+  if (el.left + dx < card.right + edge && el.right + dx > card.left && el.top + dy < card.bottom + edge) {
+    const right = card.right + edge - el.left, down = card.bottom + edge - el.top;
+    if (!narrow.matches && right < down && el.right + right <= box.right - edge) dx = right;
+    else dy = down;
+  }
+  if (dx || dy) map.panBy([-dx, -dy], {duration: 250});
 }
 function buurtTip(p) {
   const text = p.t !== undefined ? `${esc(p.n)}: ${esc(p.t)}`
@@ -369,7 +385,7 @@ function showFound(x) {
     const f = map.querySourceFeatures("sw", {sourceLayer: "streets", filter})[0];
     if (!f) return;
     map.off("render", waiting); waiting = null;
-    openPopup(at, tpl(asStreet(f)), narrow.matches ? {anchor: "top"} : {});   // on a phone the card is above: open downwards
+    openPopup(at, tpl(asStreet(f)));
   };
   map.on("render", waiting);
   map.triggerRepaint();

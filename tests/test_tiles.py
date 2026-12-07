@@ -79,7 +79,7 @@ if shutil.which("node"):
              '  await run([0, 206], "default"), await run([0, 0], "default"), await run(Object.assign([0], {aborted: true}), "default")])))();')
     got = json.loads(subprocess.run(["node", "-e", probe], check=True, capture_output=True, text=True).stdout)
     assert got == [[206, ["default"]], [206, ["default", "no-store"]], [404, ["default", "no-store"]], [200, ["no-store"]],
-                   [206, ["default", "default"]], ["threw", ["default", "default"]], ["threw", ["default"]]], got
+                   [206, ["default", "no-store"]], ["threw", ["default", "no-store"]], ["threw", ["default"]]], got
 
 # the popup text, as both maps write it (needs node, which CI has)
 if shutil.which("node"):

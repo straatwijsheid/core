@@ -1,0 +1,23 @@
+html, body { margin: 0; height: 100%; font: 14px/1.4 var(--sw-font-body, system-ui, sans-serif); }
+#map { position: absolute; inset: 0; }
+#card { position: absolute; top: 10px; left: 10px; z-index: 5; width: 280px; max-height: calc(100% - 60px); overflow: auto;
+        background: var(--sw-surface, #fff); color: var(--sw-ink, #111); border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,.3); padding: 8px 10px; }
+#card h1 { font-size: 15px; margin: 0 0 4px; }
+#card h1 a { color: inherit; text-decoration: none; }
+.sw-layers label { display: inline-block; margin-right: 8px; }
+#filter { width: 100%; box-sizing: border-box; margin-top: 6px; }
+#list { max-height: 220px; overflow: auto; border-top: 1px solid var(--sw-line, #ddd); margin-top: 6px; }
+#list label { display: block; white-space: nowrap; }
+.sw-muted { color: var(--sw-ink-muted, #6b7280); }
+#card a, .maplibregl-popup-content a { color: var(--sw-link, #0b5aa6); }
+#stats { font-size: 12px; margin-top: 6px; }
+#sw-foot { font-size: 10px; margin-top: 6px; color: var(--sw-ink-muted, #374151); }
+.maplibregl-popup-content { font-size: 13px; max-width: 320px; background: var(--sw-surface, #fff); color: var(--sw-ink, #111); }
+.maplibregl-popup-anchor-top .maplibregl-popup-tip, .maplibregl-popup-anchor-top-left .maplibregl-popup-tip, .maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--sw-surface, #fff); }
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip, .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip, .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--sw-surface, #fff); }
+.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--sw-surface, #fff); }
+.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--sw-surface, #fff); }
+#sw-nomap { margin: 3em auto; max-width: 32em; padding: 0 1em; }
+#sw-error { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: calc(100% - 20px);
+             background: var(--sw-surface, #fff); color: var(--sw-ink, #111); border: 2px solid #f59e0b; border-radius: 8px; padding: 8px 12px; }
+#sw-error[hidden] { display: none; }

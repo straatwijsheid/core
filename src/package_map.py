@@ -19,6 +19,29 @@ import config
 DIST = config.BUILD_DIR / "dist"
 SITE = DIST / "site"
 ZIP = DIST / "straatwijsheid-map.zip"
+# the tiled map (MAP_RENDERER "maplibre") has its own folder and name: "publish map" takes straatwijsheid-map.zip, so it cannot publish it by accident
+GL_SITE = DIST / "site-maplibre"
+GL_ZIP = DIST / "straatwijsheid-map-maplibre.zip"
+
+
+def _zip(site: Path, to: Path) -> Path:
+    (site / ".nojekyll").write_text("")           # publish the files as they are
+    with zipfile.ZipFile(to, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(site.rglob("*")):
+            if p.is_file():
+                z.write(p, p.relative_to(site).as_posix())
+    return to
+
+
+def package_maplibre() -> Path:
+    built = config.OUTPUT / "maplibre"
+    if not (built / "index.html").exists():
+        sys.exit(f"No tiled map in {built}: run  MAP_RENDERER=maplibre python src/build_map.py  first.")
+    if GL_SITE.exists():
+        shutil.rmtree(GL_SITE)
+    DIST.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(built, GL_SITE)
+    return _zip(GL_SITE, GL_ZIP)
 
 
 def package() -> Path:
@@ -35,15 +58,11 @@ def package() -> Path:
     prov = config.OUTPUT / "PROVENANCE.json"
     if prov.exists():
         shutil.copy(prov, SITE / "PROVENANCE.json")
-    (SITE / ".nojekyll").write_text("")           # publish the files as they are
-    with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
-        for p in sorted(SITE.rglob("*")):
-            if p.is_file():
-                z.write(p, p.relative_to(SITE).as_posix())
-    return ZIP
+    return _zip(SITE, ZIP)
 
 
 if __name__ == "__main__":
-    z = package()
-    n = sum(1 for p in SITE.rglob("*") if p.is_file())
-    print(f"{n} files; {z} ({z.stat().st_size / 1e6:.0f} MB). The unzipped site is {SITE}")
+    gl = config.MAP_RENDERER == "maplibre"
+    z, site = (package_maplibre(), GL_SITE) if gl else (package(), SITE)
+    n = sum(1 for p in site.rglob("*") if p.is_file())
+    print(f"{n} files; {z} ({z.stat().st_size / 1e6:.0f} MB). The unzipped site is {site}")

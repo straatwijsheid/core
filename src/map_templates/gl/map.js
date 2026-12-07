@@ -1,66 +1,66 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
-<title>Straatwijsheid: tiles prototype (core#45)</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.21.0/dist/maplibre-gl.css">
-<script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js"></script>
-<style>
-  html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; }
-  #map { position: absolute; inset: 0; }
-  #card { position: absolute; top: 10px; left: 10px; z-index: 5; width: 280px; max-height: calc(100% - 40px); overflow: auto;
-          background: #fff; border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,.3); padding: 8px 10px; }
-  #card h1 { font-size: 15px; margin: 0 0 4px; }
-  #card .note { color: #b45309; font-size: 12px; margin-bottom: 6px; }
-  #list { max-height: 220px; overflow: auto; border-top: 1px solid #ddd; margin-top: 6px; }
-  #list label { display: block; white-space: nowrap; }
-  .sw-muted { color: #6b7280; }
-  #stats { font-size: 12px; color: #374151; margin-top: 6px; }
-  .maplibregl-popup-content { font-size: 13px; max-width: 320px; }
-</style>
-</head>
-<body>
-<div id="map"></div>
-<div id="card">
-  <h1>Straatwijsheid: tiles prototype</h1>
-  <div class="note"><b>Pre-production.</b> Prototype for core#45: MapLibre and one PMTiles file. Not the live map: that is at <a href="https://maps.straatwijsheid.nl/">maps.straatwijsheid.nl</a>.</div>
-  <label><input type="checkbox" id="l-streets" checked> Streets</label>
-  <label><input type="checkbox" id="l-paths" checked> Paths</label>
-  <label><input type="checkbox" id="l-planned" checked> Roads under construction</label>
-  <label><input type="checkbox" id="l-buurten" checked> Buurt themes</label>
-  <div><input type="search" id="filter" placeholder="Filter the gemeenten" style="width:100%;box-sizing:border-box;margin-top:6px"></div>
-  <div id="list"></div>
-  <div id="stats"></div>
-</div>
-<script type="module">
-import * as maplibregl from "https://cdn.jsdelivr.net/npm/maplibre-gl@6.21.0/dist/maplibre-gl.mjs";
+import * as maplibregl from "./assets/vendor/maplibre-gl.mjs";
 
+const reg = JSON.parse(document.getElementById("sw-settings").textContent);
 const params = new URLSearchParams(location.search);
+// without WebGL2 there is no map: say so rather than leave an empty page
+if (!document.createElement("canvas").getContext("webgl2")) {
+  document.body.innerHTML = '<p id="sw-nomap">This browser cannot draw the map (it needs WebGL2, which may be switched off). ' +
+    'More about the project: <a href="https://straatwijsheid.nl/">straatwijsheid.nl</a>.</p>';
+  throw new Error("no WebGL2");
+}
 const pm = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", pm.tile);
-const tilesUrl = params.get("tiles") || new URL("map.pmtiles", location.href).href;
-const reg = await (await fetch(params.get("registry") || "registry.json")).json();
+const tilesUrl = new URL(reg.archive, location.href).href;
+
+function showError(text) {
+  const box = document.getElementById("sw-error");
+  if (!box.hidden) return;                       // the first message stands: it is the more specific one
+  if (text) document.getElementById("sw-error-text").textContent = text;
+  box.hidden = false;
+}
+// The archive is read with our own range requests, not the library's FetchSource: that one compares ETags, and the host's cache
+// nodes give different ETags for one unchanged file. What tells a different build apart here is the file's size, which the page knows.
+// Chrome on Windows is kept from caching the ranges, as the library does for it.
+const noStore = /Windows/.test(navigator.userAgent) && /Chrome|Edg/.test(navigator.userAgent);
+pm.add(new pmtiles.PMTiles({
+  getKey: () => tilesUrl,
+  async getBytes(offset, length, signal) {
+    const r = await fetch(tilesUrl, {signal, cache: noStore ? "no-store" : "default", headers: {Range: `bytes=${offset}-${offset + length - 1}`}});
+    if (r.status !== 206) throw new Error(`street data: HTTP ${r.status}`);
+    if (Number((r.headers.get("Content-Range") || "").split("/")[1]) !== reg.archiveBytes) {
+      showError("The map has been updated since this page was loaded.");
+      throw new Error("street data: a different build");
+    }
+    return {data: await r.arrayBuffer()};
+  }
+}));
 const esc = t => String(t).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
-let selected = new Set((params.get("g") || "gm0772").split(","));
+const known = new Set(reg.gemeenten.map(g => g.id));
+const asked = (params.get("g") || "").split(",").filter(id => known.has(id));   // unknown ids are ignored
+let selected = new Set(asked.length ? asked : reg.initial);
 // streets are drawn from this zoom up (the archive holds none below it), so the page never lands further out
-const STREET_ZOOM = 11;
+const STREET_ZOOM = reg.streetZoom;
 const hadHash = location.hash.length > 1;      // a shared or reloaded view (#zoom/lat/lon) is kept as it is
 const map = new maplibregl.Map({
   container: "map", center: [5.4515, 51.451], zoom: STREET_ZOOM, hash: true, attributionControl: {compact: false},
   style: {
     version: 8,
     sources: {
-      osm: {type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19,
-            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Data: OpenStreetMap (ODbL), CBS/PDOK (CC-BY 4.0), Wikidata (CC0)'},
+      osm: {type: "raster", tiles: [reg.basemap.url], tileSize: 256, maxzoom: 19,
+            attribution: reg.basemap.credit + " | Data: OpenStreetMap (ODbL), CBS/PDOK (CC-BY 4.0), Wikidata (CC0)"},
       sw: {type: "vector", url: "pmtiles://" + tilesUrl}
     },
     layers: [{id: "osm", type: "raster", source: "osm"}]
   }
 });
 map.addControl(new maplibregl.NavigationControl({showCompass: false}), "bottom-right");
+// never an empty map without a word: say so when the street data fails (basemap tile failures are left alone)
+map.on("error", e => {
+  console.error(e.error || e);
+  if (e.sourceId === "sw") showError();
+});
+document.getElementById("sw-reload").addEventListener("click", () => location.reload());
 
 const wIs = v => v === "" ? ["!", ["has", "w"]] : ["==", ["get", "w"], v];
 const inSel = () => ["in", ["get", "gm"], ["literal", [...selected]]];
@@ -120,8 +120,8 @@ function body(p, brief) {
     return h + `No specific namesake identified<br>Kind: ${esc(p.c)}${p.s ? "/" + esc(p.s) : ""}` + tier;
   }
   h += `Likely named after: <b>${esc(p.e)}</b>` + (p.d ? " &mdash; " + esc(brief && p.d.length > 200 ? p.d.slice(0, 200).replace(/ +[^ ]*$/, "") + "…" : p.d) : "");
-  if (p.u && !brief) h += ` &nbsp;<a href="${esc(p.u)}" target="_blank" rel="noopener">[source]</a>`;
-  return h + `<br>Category: ${esc(p.c)}/${esc(p.s || "")}` + (p.b === "wikidata_unconfirmed" ? "" : ` &middot; confidence: ${p.l} (${p.f})`)
+  if (p.u && !brief && /^https?:\/\//.test(p.u)) h += ` &nbsp;<a href="${esc(p.u)}" target="_blank" rel="noopener">[source]</a>`;
+  return h + `<br>Category: ${esc(p.c)}/${esc(p.s || "")}` + (p.b === "wikidata_unconfirmed" ? "" : ` &middot; confidence: ${esc(p.l)} (${esc(p.f)})`)
     + `<br>Basis: ${esc(reg.basis[p.b] || p.b || "unknown")}` + tier;
 }
 
@@ -151,11 +151,17 @@ document.getElementById("l-buurten").addEventListener("change", ev => {
 const list = document.getElementById("list");
 function syncList() {
   const f = document.getElementById("filter").value.trim().toLowerCase();
-  list.innerHTML = "";
+  list.textContent = "";
   for (const g of reg.gemeenten) {
     if (f && !g.name.toLowerCase().includes(f)) continue;
-    const l = document.createElement("label");
-    l.innerHTML = `<input type="checkbox" data-g="${g.id}"${selected.has(g.id) ? " checked" : ""}> ${esc(g.name)} <span class="sw-muted">${g.streets.toLocaleString()}</span>`;
+    // built as elements, not markup: nothing from the settings is read as HTML
+    const l = document.createElement("label"), box = document.createElement("input"), count = document.createElement("span");
+    box.type = "checkbox";
+    box.dataset.g = g.id;
+    box.checked = selected.has(g.id);
+    count.className = "sw-muted";
+    count.textContent = g.streets.toLocaleString();
+    l.append(box, ` ${g.name} `, count);
     list.appendChild(l);
   }
 }
@@ -167,8 +173,4 @@ list.addEventListener("change", ev => {
 });
 document.getElementById("filter").addEventListener("input", syncList);
 syncList();
-window.swMap = map;
-window.swSelect = ids => { selected = new Set(ids); applySelection(); syncList(); fitSelected(); };
-</script>
-</body>
-</html>
+window.swMap = map;   // for checks in the browser console

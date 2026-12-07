@@ -91,8 +91,8 @@ function body(p, brief) {
     return h + `No specific namesake identified<br>Kind: ${esc(p.c)}${p.s ? "/" + esc(p.s) : ""}` + tier;
   }
   h += `Likely named after: <b>${esc(p.e)}</b>` + (p.d ? " &mdash; " + esc(brief && p.d.length > 200 ? p.d.slice(0, 200).replace(/ +[^ ]*$/, "") + "…" : p.d) : "");
-  if (p.u && !brief) h += ` &nbsp;<a href="${esc(p.u)}" target="_blank" rel="noopener">[source]</a>`;
-  return h + `<br>Category: ${esc(p.c)}/${esc(p.s || "")}` + (p.b === "wikidata_unconfirmed" ? "" : ` &middot; confidence: ${p.l} (${p.f})`)
+  if (p.u && !brief && /^https?:\/\//.test(p.u)) h += ` &nbsp;<a href="${esc(p.u)}" target="_blank" rel="noopener">[source]</a>`;
+  return h + `<br>Category: ${esc(p.c)}/${esc(p.s || "")}` + (p.b === "wikidata_unconfirmed" ? "" : ` &middot; confidence: ${esc(p.l)} (${esc(p.f)})`)
     + `<br>Basis: ${esc(reg.basis[p.b] || p.b || "unknown")}` + tier;
 }
 
@@ -122,11 +122,17 @@ document.getElementById("l-buurten").addEventListener("change", ev => {
 const list = document.getElementById("list");
 function syncList() {
   const f = document.getElementById("filter").value.trim().toLowerCase();
-  list.innerHTML = "";
+  list.textContent = "";
   for (const g of reg.gemeenten) {
     if (f && !g.name.toLowerCase().includes(f)) continue;
-    const l = document.createElement("label");
-    l.innerHTML = `<input type="checkbox" data-g="${g.id}"${selected.has(g.id) ? " checked" : ""}> ${esc(g.name)} <span class="sw-muted">${g.streets.toLocaleString()}</span>`;
+    // built as elements, not markup: nothing from the settings is read as HTML
+    const l = document.createElement("label"), box = document.createElement("input"), count = document.createElement("span");
+    box.type = "checkbox";
+    box.dataset.g = g.id;
+    box.checked = selected.has(g.id);
+    count.className = "sw-muted";
+    count.textContent = g.streets.toLocaleString();
+    l.append(box, ` ${g.name} `, count);
     list.appendChild(l);
   }
 }

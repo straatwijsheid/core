@@ -3,6 +3,7 @@ python src/build_map.py && python src/package_map.py
 
   python src/stage_map.py              marks the package as pre-production and writes build/dist/staging/site.zip; nothing is sent
   python src/stage_map.py --publish    also releases it in straatwijsheid/maps-dev (public) and runs that repository's deploy workflow
+  python src/stage_map.py --idle       puts the placeholder back on staging (it is idle unless a candidate is being tried)
 
 The staging copy gets a "Pre-production" banner, a noindex tag and a robots.txt that disallows everything; the production package is not changed."""
 from __future__ import annotations
@@ -54,7 +55,12 @@ def stage_zip(site: Path, out: Path) -> Path:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--publish", action="store_true", help=f"release in {REPO} and deploy to {URL}")
+    ap.add_argument("--idle", action="store_true", help=f"deploy the placeholder to {URL}: no map files are served from staging")
     a = ap.parse_args(argv)
+    if a.idle:
+        subprocess.run(["gh", "workflow", "run", "deploy", "--repo", REPO], check=True)       # no tag: the placeholder
+        print(f"placeholder: deploying to {URL}")
+        return 0
     if not (package_map.SITE / "tiles").is_dir():
         sys.exit("No packaged tiled map: run  python src/build_map.py && python src/package_map.py  first.")
     zip_path = stage_zip(package_map.SITE, config.BUILD_DIR / "dist" / "staging")

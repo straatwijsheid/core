@@ -46,7 +46,7 @@ that is what to do when a stage fails or is long. A fresh checkout has no `build
 | 4 | themes | `src/themes.py` | `enriched/streets_final.json` | `enriched/buurt_themes_full.json` (themes for buurten that have none) |
 | 5 | osm | `src/osm_etymology.py --refresh` | OpenStreetMap `name:etymology*` tags, Wikidata | `raw/osm_etymology_ways.json`, `enriched/osm_etymology.json`, `output/OSM_CHANGES.md` |
 | 6 | rules | `src/rules/run.py --check` (or `--apply RULE`) | `streets_final.json`, knowledge lists | with `--apply`: `knowledge/gemeenten/<province>/<gemeente>/overrides/<rule>.json` |
-| 7 | outputs | `src/analyze.py`, `src/build_map.py`, `src/export_csv.py` | `streets_final.json`, themes, `raw/*.geojson` | `output/wijk_theme_clustering.json`; `output/streets_map.html` + `output/data/`, `output/PROVENANCE.json`; `output/streets_classified.csv`, `output/buurt_themes.csv` |
+| 7 | outputs | `src/analyze.py`, `src/build_map.py`, `src/export_csv.py` | `streets_final.json`, themes, `raw/*.geojson` | `output/wijk_theme_clustering.json`; `output/maplibre/` (the map: page, `tiles/map.pmtiles`, `data/`; needs tippecanoe and pmtiles), `output/PROVENANCE.json`; `output/streets_classified.csv`, `output/buurt_themes.csv` |
 
 Notes per stage:
 
@@ -114,4 +114,5 @@ Notes per stage:
 | `Incompatible knowledge repository` | the knowledge checkout and the code disagree on `schema_version`: update the one the message names |
 | `No knowledge at ...` | run `pipeline.py bootstrap`, or point `knowledge_dir` at a checkout |
 | `names N gemeenten` | two gemeenten share the name (Bergen): pass the CBS code |
+| `The MapLibre map needs tippecanoe and pmtiles` | `brew install tippecanoe pmtiles` (or `map_renderer = "leaflet"` for the old page, which needs neither) |
 | a gemeente is missing from the map | `pipeline.py status` shows which stage has not run for it |

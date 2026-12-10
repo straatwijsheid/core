@@ -2,10 +2,11 @@
 
   python src/package_map.py            build/dist/straatwijsheid-map.zip and the unzipped site in build/dist/site/
 
-The site is the map (`index.html`), its per-gemeente data files (`data/`, both the plain `.js` and the pre-gzipped `.js.gz`, and `data/lookup/`, the name lists the website's form reads), its fonts (`assets/`)
-and `PROVENANCE.json`.
+The site is the tiled map (core#45): `index.html`, `tiles/map.pmtiles` (one file, read in ranges), `data/` (`search.json` and `search/`, the names and places for the search box;
+`lookup/`, the name lists the website's form reads), `assets/` (MapLibre and PMTiles at pinned versions, the fonts) and `PROVENANCE.json`. With `MAP_RENDERER=leaflet` it is the old page and its
+per-gemeente data files instead.
 Nothing else from `build/output/` goes in: the CSVs and reports are separate downloads, not part of the map. Build the map first (`pipeline.py rebuild`).
-The page refers to its data by relative paths, so it works from the root of a domain and from a sub-path such as /straatwijsheid/.
+The page refers to its files by relative paths, so it works from the root of a domain and from a sub-path such as /straatwijsheid/. It cannot be opened from disk: the archive is read with range requests (`python src/serve.py`).
 """
 from __future__ import annotations
 
@@ -19,9 +20,6 @@ import config
 DIST = config.BUILD_DIR / "dist"
 SITE = DIST / "site"
 ZIP = DIST / "straatwijsheid-map.zip"
-# the tiled map (MAP_RENDERER "maplibre") has its own folder and name: "publish map" takes straatwijsheid-map.zip, so it cannot publish it by accident
-GL_SITE = DIST / "site-maplibre"
-GL_ZIP = DIST / "straatwijsheid-map-maplibre.zip"
 
 
 def _zip(site: Path, to: Path) -> Path:
@@ -37,11 +35,11 @@ def package_maplibre() -> Path:
     built = config.OUTPUT / "maplibre"
     if not (built / "index.html").exists():
         sys.exit(f"No tiled map in {built}: run  MAP_RENDERER=maplibre python src/build_map.py  first.")
-    if GL_SITE.exists():
-        shutil.rmtree(GL_SITE)
+    if SITE.exists():
+        shutil.rmtree(SITE)
     DIST.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(built, GL_SITE)
-    return _zip(GL_SITE, GL_ZIP)
+    shutil.copytree(built, SITE)
+    return _zip(SITE, ZIP)
 
 
 def package() -> Path:
@@ -62,7 +60,6 @@ def package() -> Path:
 
 
 if __name__ == "__main__":
-    gl = config.MAP_RENDERER == "maplibre"
-    z, site = (package_maplibre(), GL_SITE) if gl else (package(), SITE)
-    n = sum(1 for p in site.rglob("*") if p.is_file())
-    print(f"{n} files; {z} ({z.stat().st_size / 1e6:.0f} MB). The unzipped site is {site}")
+    z = package_maplibre() if config.MAP_RENDERER == "maplibre" else package()
+    n = sum(1 for p in SITE.rglob("*") if p.is_file())
+    print(f"{n} files; {z} ({z.stat().st_size / 1e6:.0f} MB). The unzipped site is {SITE}")

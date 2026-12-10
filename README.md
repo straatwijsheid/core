@@ -19,7 +19,7 @@ Open work is tracked in the [issue tracker](https://github.com/straatwijsheid/co
 | [docs/pipeline.md](docs/pipeline.md) | the stages from OpenStreetMap to the map, commands, ordering, network practicalities |
 | [docs/data-dictionary.md](docs/data-dictionary.md) | every field and value (generated from the code) |
 | [src/rules/README.md](src/rules/README.md) | the rules, the override layers, exclusions and corrections, the knowledge files |
-| [docs/map.md](docs/map.md) | the map: what you see, the panel and search, the data files |
+| [docs/map.md](docs/map.md) | the map: what you see, the card and search, the tiles and data files |
 | [docs/repository-model.md](docs/repository-model.md) | core, build directory and knowledge repository, and how their versions are tied together |
 | [docs/limitations.md](docs/limitations.md) | structural limits of the data and method |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | set up, test, and add a gemeente, a correction, an exclusion or a rule |
@@ -29,13 +29,12 @@ Open work is tracked in the [issue tracker](https://github.com/straatwijsheid/co
 
 | Output | Where |
 |---|---|
-| Interactive map (open it over http; gemeenten load on demand) | `build/output/streets_map.html` + `build/output/data/` |
+| Interactive map (a static site; streets come from vector tiles, so it needs a web server) | `build/output/maplibre/` |
 | One row per street: category, sub-kind, namesake, evidence tier, source | `build/output/streets_classified.csv` |
 | One row per buurt: its naming theme | `build/output/buurt_themes.csv` |
 | Do naming themes cluster by wijk? (permutation tests) | `build/output/wijk_theme_clustering.json` |
 
-Serve the map locally with `python3 -m http.server --directory build/output 8765` and open `http://localhost:8765/streets_map.html`.
-Opened straight from disk it still works but loads the larger uncompressed files.
+Look at the map locally with `python src/serve.py` and open `http://127.0.0.1:8772/`. The tile file is read in ranges, so a plain `python -m http.server` and opening the page from disk do not work.
 
 ## How certain is each street? Evidence tiers
 
@@ -68,7 +67,7 @@ own buurt supports that kind of person; and a label resting on the buurt theme a
 
 ## Running it
 
-Requirements: Python 3 in a virtualenv (`.venv/`); install with `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`. Run from the
+Requirements: Python 3 in a virtualenv (`.venv/`); install with `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`. Building the map also needs [tippecanoe](https://github.com/felt/tippecanoe) and [pmtiles](https://github.com/protomaps/go-pmtiles) (`brew install tippecanoe pmtiles`); the tests skip what needs them. Run from the
 repository root.
 
 ```bash

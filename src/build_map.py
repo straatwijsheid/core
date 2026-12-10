@@ -58,7 +58,7 @@ def main():
         out_path.write_text(html.replace("<html>", '<html lang="en">', 1), encoding="utf-8")
     print(f"Wrote {out_path}")
 
-    if config.MAP_RENDERER == "maplibre":        # the tiled map, beside the Leaflet one (core#45); published only to staging
+    if config.MAP_RENDERER == "maplibre":        # the tiled map (core#45), the one that is packaged and published; the Leaflet page above is kept until it is removed
         import map_gl
         print(f"Wrote {map_gl.build(feats, bfeats, registry, render, initial, prov_line)}")
 

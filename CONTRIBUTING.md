@@ -18,6 +18,7 @@ Python 3.14 (what CI uses) in a virtualenv, run from the repository root:
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python src/pipeline.py bootstrap     # creates build/ and clones the knowledge repository into knowledge/
 .venv/bin/python src/config.py                 # shows where everything lives
+brew install tippecanoe pmtiles                # only to build the map: it is made of vector tiles
 ```
 
 `knowledge/` is a checkout of the knowledge repository, git-ignored here: commit knowledge changes **inside `knowledge/`**, to the knowledge repository.
@@ -35,6 +36,8 @@ for t in tests/test_*.py; do .venv/bin/python $t | tail -1; done
 CI runs the same on every push and pull request, against the knowledge repository's `main` and a small golden fixture (`tests/fixture`).
 If you change output on purpose, update the fixture's expected files in the same commit and say why.
 
+**A change to the map** (`src/map_templates/`, `map_gl.py`, `tiles.py`): `tests/test_tiles.py` checks the page, the search files and the tile zoom limits (the last needs tippecanoe and pmtiles, so CI skips it: run it locally). Then build and look: `.venv/bin/python src/build_map.py && .venv/bin/python src/serve.py`, and open `http://127.0.0.1:8772/`. The page has to be tried in a browser, on a phone size too, before a change is called done; a candidate can go to <https://maps-dev.straatwijsheid.nl> with `src/stage_map.py` ([publishing.md](docs/publishing.md)).
+
 ## Add a gemeente
 
 ```bash
@@ -47,7 +50,7 @@ A name works when it is unique; otherwise pass the code. The first fetch adds th
 `knowledge/global/gemeenten_index.json` (code, name, province), and the rules and reviews write that gemeente's files into `knowledge/gemeenten/<province>/<gemeente>/`.
 Where the default acquisition fails for a gemeente (merged or renamed gemeenten), the exception goes in `knowledge/global/gemeenten.json`.
 
-Then run `pipeline.py rebuild`, look at the map (`build/output/streets_map.html`, serve it with `python3 -m http.server --directory build/output`), and open a pull
+Then run `pipeline.py rebuild`, look at the map (`python src/serve.py`, then open `http://127.0.0.1:8772/`; it serves `build/output/maplibre/` with the range requests the tile file needs), and open a pull
 request **to the knowledge repository** with the registry entry and the new gemeente folder. The raw and enriched data are rebuildable and stay out.
 
 ## Add a correction

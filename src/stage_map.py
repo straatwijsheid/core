@@ -1,5 +1,5 @@
 """Put a packaged tiled map on staging (https://maps-dev.straatwijsheid.nl). Package it first:
-MAP_RENDERER=maplibre python src/build_map.py && MAP_RENDERER=maplibre python src/package_map.py
+python src/build_map.py && python src/package_map.py
 
   python src/stage_map.py              marks the package as pre-production and writes build/dist/staging/site.zip; nothing is sent
   python src/stage_map.py --publish    also releases it in straatwijsheid/maps-dev (public) and runs that repository's deploy workflow
@@ -55,9 +55,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--publish", action="store_true", help=f"release in {REPO} and deploy to {URL}")
     a = ap.parse_args(argv)
-    if not (package_map.GL_SITE / "index.html").exists():
-        sys.exit("No packaged tiled map: run  MAP_RENDERER=maplibre python src/package_map.py  first.")
-    zip_path = stage_zip(package_map.GL_SITE, config.BUILD_DIR / "dist" / "staging")
+    if not (package_map.SITE / "tiles").is_dir():
+        sys.exit("No packaged tiled map: run  python src/build_map.py && python src/package_map.py  first.")
+    zip_path = stage_zip(package_map.SITE, config.BUILD_DIR / "dist" / "staging")
     print(f"{zip_path} ({zip_path.stat().st_size / 1e6:.0f} MB)")
     if not a.publish:
         print("not sent: add --publish to put it on staging")

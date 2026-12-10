@@ -6,6 +6,8 @@ The map is a static site. It is built on a machine that has the data (a full bui
 pipeline.py rebuild  ->  package_map.py  ->  release asset  ->  "publish map" workflow  ->  GitHub Pages
 ```
 
+The map is made of vector tiles in one PMTiles file that the page reads in ranges (see [map.md](map.md)). Building it needs `brew install tippecanoe pmtiles`; the publish workflow does not build anything, so CI needs neither.
+
 ## One-time setup
 
 1. **Pages needs a public repository on a free plan.** Both repositories are public, so Pages is available. (GitHub Pages is not available for private repositories on the free plan.)
@@ -28,7 +30,11 @@ gh release upload v0.1 build/dist/review-inputs.json.gz  # then run "regenerate 
 
 The workflow downloads `straatwijsheid-map.zip` from the release, checks it contains `index.html` and `data/`, and deploys it. It also compares the package's build time (`PROVENANCE.json`) with the live site's and **refuses an older map**: re-running an old tag is a rollback, so it fails unless `allow_older` is set (`gh workflow run "publish map" -f tag=v0.20 -f allow_older=true`). To republish the current map, use its own tag or leave the tag empty. If the live site has no readable `PROVENANCE.json`, the check warns and goes on. The page reports where it came from in its footer (code commit, knowledge commit, OpenStreetMap snapshot dates).
 
-To look at the packaged site before publishing: `python3 -m http.server --directory build/dist 8772` and open `http://localhost:8772/site/`.
+To look at the packaged site before publishing: `.venv/bin/python src/serve.py build/dist/site` and open `http://127.0.0.1:8772/`. It has to be this server (or Pages): the tile file is read with range requests, which Python's `http.server` does not do, and the page cannot be opened from disk.
+
+The workflow inserts the Cloudflare Web Analytics script (if `CF_BEACON_TOKEN` is set) before the first `</body>` of `index.html`; `tests/test_tiles.py` checks the page has exactly one. After a publication, open the live page and check that the script is there (view source, `beacon.min.js`).
+
+**Size.** Pages takes a site of 1 GB, and a deployment times out after 10 minutes. A national-size test (354 gemeenten, 267,600 streets, synthetic) came to a 162 MB tile file, uploaded in under a minute and deployed in 30 seconds. Today's map (59 gemeenten) is 27 MB.
 
 Attach the measurements to the release too (`gh release upload TAG build/output/KPIS.json.gz`): the next release compares against them. The first release with them has nothing earlier to compare with.
 
@@ -50,22 +56,27 @@ Read the limits with the numbers: tagged streets are mostly well-known names, so
 
 `src/audit.py` keeps 200 streets, drawn once from those the map claims something about (tiers 1-4), with the groups most likely to be wrong sampled more heavily, plus an optional Eindhoven set reported separately. The sample and the sheets live in the knowledge repository under `audit/` (see its README). `audit.py score` gives the accuracy per group, an overall figure weighted back to the true share of each group, and lists judged answers that have changed since the sample was drawn: after a rule change, look first at the ones that were right. The sheets hide the evidence tier and source. The sample is never redrawn to suit a change; streets in it must not be corrected *because* they are in it without saying so, or the figure stops describing the rest of the map.
 
-## The tiled map (staging only, core#45)
+## Staging: maps-dev
 
-The map is moving from Leaflet to MapLibre with vector tiles. Until cutover the Leaflet map above is the live one; the tiled map is built only on request and goes only to staging, <https://maps-dev.straatwijsheid.nl> (repository `straatwijsheid/maps-dev`). It needs `brew install tippecanoe pmtiles`.
+A candidate goes to <https://maps-dev.straatwijsheid.nl> (repository `straatwijsheid/maps-dev`) before it goes live: the same package with a pre-production banner, a noindex tag and a `robots.txt` that disallows everything.
 
 ```bash
-MAP_RENDERER=maplibre .venv/bin/python src/build_map.py      # also writes build/output/maplibre/
-.venv/bin/python src/serve.py                                # preview at http://127.0.0.1:8772/ (range requests; it cannot be opened from disk)
-MAP_RENDERER=maplibre .venv/bin/python src/package_map.py    # build/dist/straatwijsheid-map-maplibre.zip
-.venv/bin/python src/stage_map.py                            # adds the pre-production banner and noindex; add --publish to deploy to staging
+.venv/bin/python src/build_map.py && .venv/bin/python src/package_map.py   # build/dist/straatwijsheid-map.zip
+.venv/bin/python src/stage_map.py                    # writes build/dist/staging/site.zip; nothing is sent
+.venv/bin/python src/stage_map.py --publish          # releases it in maps-dev and runs that repository's deploy workflow
 ```
 
-The package has its own name, so `publish map` (which takes `straatwijsheid-map.zip`) cannot put it on the live site. The tile archive keeps one file name and the page asks for it with its content hash as a query: the host caches files for a while, and a cached or still-open page must still find the file after a new deploy. The libraries are in the package (`assets/vendor/`), not loaded from a CDN. Visitors need a browser with WebGL2; others get a message.
+A candidate is a pre-release of `maps-dev` with the asset `site.zip`; the workflow deploys the newest one, or the one named by `tag` (`gh workflow run deploy -R straatwijsheid/maps-dev -f tag=cand-...`). Commit first: a build from a modified tree says so in its footer. After a deploy the page may take a minute to show the new commit hash in its footer. Staging has no analytics script.
+
+The tile archive keeps one file name and the page asks for it with its content hash as a query: the host caches files for a while, and a cached or still-open page must still find the file after a new deploy. The page reads it past the browser's cache (`cache: "no-store"`) and checks its size against the build's: GitHub Pages can answer a range request with the whole file after a redeploy, which would otherwise be read as tiles. The libraries are in the package (`assets/vendor/`), not loaded from a CDN. Visitors need a browser with WebGL2; others get a message.
+
+## Rolling back
+
+The old Leaflet map is in the releases up to `v0.25`. To put it back: `gh workflow run "publish map" -f tag=v0.25 -f allow_older=true` (the check for an older map would refuse it otherwise). Its page loads Leaflet from a CDN and its data from `data/*.js`, all in that release's package. The Leaflet code stays in this repository (`map_renderer = "leaflet"`) for a settling period after the cutover and is then removed (core#45).
 
 ## What is in the package
 
-`index.html` (the map), `data/` (per-gemeente data, the buurt polygons and the search index, each as plain `.js` and pre-gzipped `.js.gz`; and `data/lookup/v1/`, the plain `.json` name lists the website's contribution form reads, see [map.md](map.md)), `assets/` (the Overpass fonts and their licence), `PROVENANCE.json`, `.nojekyll`. Not the CSVs or the reports: they are separate downloads.
+`index.html` (the map), `tiles/map.pmtiles` (every street and buurt, in vector tiles), `data/search.json` and `data/search/` (the names, and where each is, for the search box), `data/lookup/v1/` (the plain `.json` name lists the website's contribution form reads, see [map.md](map.md)), `assets/` (MapLibre and PMTiles with their licences, the Overpass fonts), `PROVENANCE.json`, `.nojekyll`. Not the CSVs or the reports: they are separate downloads.
 
 ## Before the map is public
 

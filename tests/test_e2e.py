@@ -23,7 +23,8 @@ def test_reconcile_reproduces_the_golden_classification_and_outputs_build():
     with tempfile.TemporaryDirectory() as d:
         build = Path(d) / "build"
         shutil.copytree(FIX / "build", build)
-        env = {**os.environ, "STREETS_BUILD_DIR": str(build), "STREETS_KNOWLEDGE_DIR": str(FIX / "knowledge"), "WIKIDATA_CONTACT": ""}
+        env = {**os.environ, "STREETS_BUILD_DIR": str(build), "STREETS_KNOWLEDGE_DIR": str(FIX / "knowledge"), "WIKIDATA_CONTACT": "",
+               "MAP_RENDERER": "maplibre" if shutil.which("tippecanoe") and shutil.which("pmtiles") else "leaflet"}
         run("reconcile.py", env)
         got = {(r["gemeente_code"], r["street"]): r for r in json.loads((build / "enriched" / "streets_final.json").read_text())}
         expected = json.loads((FIX / "expected_final.json").read_text())

@@ -1,5 +1,7 @@
-"""The tiled map's build (core#45) as far as it needs no tippecanoe: the layer files, the page, staging marks and the range header."""
+"""The tiled map's build (core#45): the layer files, the page, staging marks and the range header; and the archive itself where
+tippecanoe is installed."""
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -27,7 +29,24 @@ with tempfile.TemporaryDirectory() as d:
     assert rows[0]["properties"]["col"] == "#abcdef" and "k" not in rows[0]["properties"] and "col" not in rows[1]["properties"]
     b = json.loads((out / "buurten.geojsonl").read_text())["properties"]
     assert b["gm"] == "gm0001" and "g" not in b
+    # the lowest zoom travels with each feature: given with the layer, tippecanoe ignores it and puts every street in every tile
+    assert {r["tippecanoe"]["minzoom"] for r in rows} == {tiles.STREET_ZOOM}
+    assert json.loads((out / "buurten.geojsonl").read_text())["tippecanoe"]["minzoom"] == tiles.BUURT_ZOOM
 assert coloured["properties"]["k"] == 1 and "gm" not in coloured["properties"] and buurt["properties"]["g"] == "gm0001"   # the input is not changed
+
+# and in a real archive: no street below STREET_ZOOM, nothing below BUURT_ZOOM (needs tippecanoe and pmtiles; CI has neither)
+if shutil.which("tippecanoe") and shutil.which("pmtiles"):
+    with tempfile.TemporaryDirectory() as d:
+        archive = tiles.build({"GM0001": [grey]}, bfeats, [], Path(d))
+        def layers_at(z):
+            lon, lat = 5.35, 51.35
+            n = 2 ** z
+            xt, yt = int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
+            got = subprocess.run(["tippecanoe-decode", str(archive), str(z), str(xt), str(yt)], capture_output=True, text=True).stdout.strip()
+            return {layer["properties"]["layer"] for layer in json.loads(got)["features"]} if got else set()
+        assert layers_at(tiles.STREET_ZOOM) == {"streets", "buurten"}, layers_at(tiles.STREET_ZOOM)
+        assert layers_at(tiles.STREET_ZOOM - 1) == {"buurten"} and layers_at(tiles.BUURT_ZOOM) == {"buurten"}
+        assert layers_at(tiles.BUURT_ZOOM - 1) == set()
 
 # the archive keeps one name and the content hash goes in the query, so a stale or still-open page does not meet a 404
 with tempfile.TemporaryDirectory() as d:
@@ -53,13 +72,31 @@ for name in ("maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css", "pm
 # the card, the lists, the legend and the footer are the Leaflet page's; everything the script looks up is in the page
 for ident in set(re.findall(r'\$\("([a-z0-9-]+)"\)', (map_gl.TEMPLATES / "map.js").read_text())):
     assert f'id="{ident}"' in html, ident
-# the search index is the Leaflet page's, as plain JSON, and the address changes with its content
+# the search index is the Leaflet page's, split: names to type against, and per gemeente where each one is, in the same order
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
-    (tmp / "search.js").write_text('window.GM_SEARCH={"s":[["A;straat","gm0001",1,2,3,4,""]],"b":[]};\n', encoding="utf-8")
-    address = map_gl.search_json(tmp, tmp / "out" / "search.json")
-    assert json.loads((tmp / "out" / "search.json").read_text())["s"][0][0] == "A;straat"
-    assert re.fullmatch(r"data/search\.json\?v=[0-9a-f]{12}", address), address
+    index = {"s": [["A;straat", "gm0001", 1, 2, 3, 4, ""], ["Bpad", "gm0002", 5, 6, 7, 8, "p"], ["Cstraat", "gm0001", 9, 10, 11, 12, "c"]],
+             "b": [["Wijk", "gm0002", 13, 14, 15, 16]]}
+    (tmp / "search.js").write_text(f"window.GM_SEARCH={json.dumps(index)};\n", encoding="utf-8")
+    address = map_gl.search_files(tmp, tmp / "out")
+    names = {row[0]: row[1:] for row in json.loads((tmp / "out" / "search.json").read_text())}
+    assert names["gm0001"][1:] == ["A;straat\nCstraat", "-c", ""] and names["gm0002"][1:] == ["Bpad", "p", "Wijk"], names
+    places = {gid: json.loads((tmp / "out" / "search" / f"{gid}.json").read_text()) for gid in names}
+    assert places["gm0001"] == {"s": [[1, 2, 3, 4], [9, 10, 11, 12]], "b": []} and places["gm0002"] == {"s": [[5, 6, 7, 8]], "b": [[13, 14, 15, 16]]}
+    # both addresses change with their content
+    assert re.fullmatch(r"data/search\.json\?v=[0-9a-f]{12}", address) and all(re.fullmatch(r"[0-9a-f]{12}", names[g][0]) for g in names)
+    index["s"][0][2] = 99
+    (tmp / "search.js").write_text(f"window.GM_SEARCH={json.dumps(index)};\n", encoding="utf-8")
+    assert map_gl.search_files(tmp, tmp / "out") != address
+    index["s"][0][0] = "two\nlines"
+    (tmp / "search.js").write_text(f"window.GM_SEARCH={json.dumps(index)};\n", encoding="utf-8")
+    try:
+        map_gl.search_files(tmp, tmp / "out")
+        raise AssertionError("a name with a line break was accepted")
+    except SystemExit:
+        pass
+# "publish map" adds the analytics script before the first </body> (.github/workflows/pages.yml): there must be one, the page's own
+assert html.count("</body>") == 1 and html.rstrip().endswith("</html>")
 for needed in ('id="gm-q"', 'id="gm-results"', 'id="sw-home"'):
     assert needed in html, needed
 # MapLibre writes the #zoom/lat/lon hash as soon as the map exists: whether the visitor brought one is read before that

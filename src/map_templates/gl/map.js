@@ -310,7 +310,7 @@ map.on("mousemove", e => {
 map.on("mouseout", () => tip.remove());
 map.on("movestart", () => tip.remove());
 map.on("click", e => {
-  closePanels(); closeTap(); tip.remove(); clearFound();
+  chosen++; closePanels(); closeTap(); tip.remove(); clearFound();
   const street = streetAt(e.point);
   if (street) return openPopup(e.lngLat, tpl(asStreet(street)));
   closePopup();
@@ -320,8 +320,9 @@ map.on("click", e => {
   if (p.t !== undefined) openPopup(e.lngLat, `<b>${esc(p.n)}</b> (${esc(p.w)})<br>${esc(p.t)}<br>confidence: ${esc(p.f)}`);
 });
 
-// ---- search: gemeente (from the settings), buurt and street (the index is read the first time the box is used) ----------
-// An index row is [name, gemeente id, south, west, north, east(, way class)].
+// ---- search: gemeente (from the settings), buurt and street -------------------------------------------------------------
+// The names are read the first time the box is used; where a name is, when a result is chosen (map_gl.search_files has the format).
+// A row is {name, g, i (its place in that gemeente's file), way, f (folded name)}.
 let index = null, indexLoading = false, hits = [], act = -1;
 const qbox = $("gm-q"), results = $("gm-results");
 const note = text => { results.innerHTML = `<div class="gm-none">${text}</div>`; hint(); };
@@ -331,8 +332,12 @@ async function loadSearch() {
   try {
     const r = await fetch(R.search);
     if (!r.ok) throw new Error(`search index: HTTP ${r.status}`);
-    const data = await r.json();
-    for (const row of [...data.s, ...data.b]) row.f = fold(row[0]);
+    const data = {s: [], b: [], v: {}};
+    for (const [g, v, streets, ways, buurten] of await r.json()) {
+      data.v[g] = v;
+      if (streets) streets.split("\n").forEach((name, i) => data.s.push({name, g, i, way: ways[i] === "-" ? "" : ways[i], f: fold(name)}));
+      if (buurten) buurten.split("\n").forEach((name, i) => data.b.push({name, g, i, f: fold(name)}));
+    }
     index = data;
     runSearch();
   } catch (e) {
@@ -351,16 +356,26 @@ function find(list, q, max, name) {
   const shorter = (a, b) => name(a).length - name(b).length;
   return [...first.sort(shorter), ...inside.sort(shorter)].slice(0, max);
 }
-const rowBounds = r => [[r[3], r[2]], [r[5], r[4]]];
-const where = r => `<small>${esc(byId(r[1]).name)}${r[6] === "p" ? ", path" : r[6] === "c" ? ", under construction" : ""}</small>`;
+const boxFiles = {};                               // gemeente id -> a promise of its search/<id>.json
+function boxes(g) {
+  if (!boxFiles[g]) {
+    boxFiles[g] = fetch(R.search.replace(/search\.json.*/, `search/${g}.json?v=${index.v[g]}`)).then(r => {
+      if (!r.ok) throw new Error(`search places of ${g}: HTTP ${r.status}`);
+      return r.json();
+    });
+    boxFiles[g].catch(() => { delete boxFiles[g]; });     // after a failure the next choice tries again
+  }
+  return boxFiles[g];
+}
+const where = r => `<small>${esc(byId(r.g).name)}${r.way === "p" ? ", path" : r.way === "c" ? ", under construction" : ""}</small>`;
 function runSearch() {
   const q = fold(qbox.value.trim());
   hits = []; act = -1;
   if (q.length < 2) { results.innerHTML = ""; return hint(); }
   if (!index) { note("loading…"); return loadSearch(); }
   for (const g of find(G, q, 5, g => fold(g.name))) hits.push({kind: "Gemeente", label: esc(g.name), g: g.id, bounds: boundsOf([g])});
-  for (const r of find(index.b, q, 8, r => r.f)) hits.push({kind: "Buurt", label: `${esc(r[0])} ${where(r)}`, g: r[1], bounds: rowBounds(r)});
-  for (const r of find(index.s, q, 12, r => r.f)) hits.push({kind: "Street", label: `${esc(r[0])} ${where(r)}`, g: r[1], name: r[0], way: r[6], bounds: rowBounds(r)});
+  for (const r of find(index.b, q, 8, r => r.f)) hits.push({kind: "Buurt", label: `${esc(r.name)} ${where(r)}`, g: r.g, i: r.i});
+  for (const r of find(index.s, q, 12, r => r.f)) hits.push({kind: "Street", label: `${esc(r.name)} ${where(r)}`, g: r.g, i: r.i, name: r.name, way: r.way});
   let html = "", last = "";
   hits.forEach((x, i) => {
     if (x.kind !== last) { html += `<div class="gm-grp">${x.kind}</div>`; last = x.kind; }
@@ -394,7 +409,22 @@ function setLayer(name, show) {
   layers[name] = show;
   all(`.ly-check[data-l="${name}"]`).forEach(c => { c.checked = show; });
 }
-function go(x) {
+let chosen = 0;                                    // counts choices and map clicks, so that a slow one cannot arrive after a later one
+async function go(x) {
+  const mine = ++chosen;
+  if (!x.bounds) {                                // a buurt or a street: its place is in the gemeente's own file
+    let b;
+    try {
+      const places = await boxes(x.g);
+      b = places[x.kind === "Street" ? "s" : "b"][x.i];
+    } catch (e) {
+      console.error(e);
+      if (mine === chosen) note("search index failed to load");
+      return;
+    }
+    if (mine !== chosen) return;
+    x = {...x, bounds: [[b[1], b[0]], [b[3], b[2]]]};
+  }
   clearFound(); closeTap(); closePanels(); closePopup();
   on[x.g] = true; sync();                         // the result's gemeente joins those shown ("only" in the list replaces)
   if (x.kind === "Buurt") setLayer("buurten", true);

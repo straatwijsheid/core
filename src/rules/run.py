@@ -28,7 +28,7 @@ import config  # noqa: E402
 import gemeenten  # noqa: E402
 import overrides  # noqa: E402
 
-from rules import alias_match, audits, corrections, finer_type, stage_names, verified, directional, effects, hamlets, labels, osm, place_review, species, surnames, unconfirmed, vocabulary, osm_thing_link    # noqa: E402
+from rules import alias_match, audits, corrections, finer_type, stage_names, verified, directional, effects, hamlets, labels, osm, place_review, species, surnames, unconfirmed, vocabulary, osm_thing_link, town_hall    # noqa: E402
 from rules.base import Context, Override                                               # noqa: E402
 from tiers import evidence_tier                                                               # noqa: E402
 
@@ -108,6 +108,7 @@ RULES = {
     "directional_road": (rule_directional, "<Place>se<road> streets -> the place they lead to"),
     "vocabulary": (rule_vocabulary, "flowers, trees, birds, composers, painters, saints, science, myth, regions... by name"),
     "titles": (rule_titles, "Burgemeester/Pastoor/first-name patterns -> an unidentified person"),
+    "town_hall": (town_hall.propose, "Raadhuis streets -> named for the town hall, tier 3 (also replaces the German label Rathaus)"),
     "species": (rule_species, "generic plant/animal description -> the actual species"),
     "bare_surname": (surnames.resolve, "Wikidata family-name-only matches, resolved with the buurt's naming theme"),
     "same_name_harmonise": (audits.harmonise_same_name, "same name, different class, no buurt support -> the majority class"),

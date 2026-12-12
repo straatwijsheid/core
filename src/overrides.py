@@ -37,7 +37,7 @@ APPEND_ONLY = ("stage_name_match", "wikidata_alias_match", "wikidata_finer_type"
 # wrote; the audits check the classifiers' result; the resolver and OSM rules work on what is still unresolved or verify it). Reviewed
 # corrections are last. rules/run.py imports this list.
 PRECEDENCE = ["stage_name_match", "wikidata_alias_match", "wikidata_finer_type", "wikidata_verified", "osm_thing_link", "vocabulary", "titles", "directional_road", "species", "label_cleanup", "bare_surname", "same_name_harmonise", "person_consensus",
-              "theme_forced_name_fit", "wikidata_place_review", "unconfirmed_match", "name_resolver", "osm_places", "hamlet_names",
+              "theme_forced_name_fit", "wikidata_place_review", "unconfirmed_match", "name_resolver", "town_hall", "osm_places", "hamlet_names",
               "osm_etymology", "corrections"]
 LAYER_ORDER = [*FROZEN] + PRECEDENCE
 FIELDS = ("category", "subcategory", "entity_label", "entity_description", "confidence", "source", "source_url", "notes")

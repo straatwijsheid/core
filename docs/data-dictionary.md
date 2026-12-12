@@ -322,10 +322,11 @@ Layers are applied in this order; a later one wins on the same street. `legacy_h
 | 17 | `wikidata_place_review` | accepted Wikidata place matches that are not places, or have a misleading description |
 | 18 | `unconfirmed_match` | automatic Wikidata matches that another match could replace and nothing supports -> same name, unconfirmed (tier 2) |
 | 19 | `name_resolver` | name-level resolver: kinds (and backed names) for streets at tiers 3-5, reviewed-safe changes only |
-| 20 | `osm_places` | street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2 |
-| 21 | `hamlet_names` | street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings |
-| 22 | `osm_etymology` | OpenStreetMap name:etymology(:wikidata) -> the namesake, tier 1 (conflicts with our tier 1-2 are left alone) |
-| 23 | `corrections` | reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json |
+| 20 | `town_hall` | Raadhuis streets -> named for the town hall, tier 3 (also replaces the German label Rathaus) |
+| 21 | `osm_places` | street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2 |
+| 22 | `hamlet_names` | street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings |
+| 23 | `osm_etymology` | OpenStreetMap name:etymology(:wikidata) -> the namesake, tier 1 (conflicts with our tier 1-2 are left alone) |
+| 24 | `corrections` | reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json |
 
 ## Knowledge files
 

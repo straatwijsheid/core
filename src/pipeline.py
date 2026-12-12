@@ -12,7 +12,7 @@
   4 themes     src/themes.py             derive buurt themes for buurten that have none, then reconcile again so the themes act
   5 osm        src/osm_etymology.py      refresh OpenStreetMap etymology tags (--refresh-osm)
   6 rules      src/rules/run.py          check (print what each rule proposes) or --apply-rules to write them
-  7 outputs    analyze, build_map, export_csv, tier statistics
+  7 outputs    analyze, build_map, export_csv, kpis (output/KPIS.json.gz), tier statistics
 
 Rules that need review (corrections, vocabulary exclusions) stay a human step: by default stage 6 only *checks*.
 """
@@ -74,7 +74,18 @@ def stage_outputs():
     run(SRC / "analyze.py")
     run(SRC / "build_map.py")      # also writes output/PROVENANCE.json (code + knowledge commits, OSM snapshot dates)
     run(SRC / "export_csv.py")
+    stage_kpis()
     tiers()
+
+
+def stage_kpis():
+    """output/KPIS.json.gz describes this build: it is attached to the release and the next release compares against it, so it is
+    never left over from an earlier build."""
+    if (config.ENRICHED / "osm_etymology.json").exists():
+        run(SRC / "kpis.py")
+    else:
+        (config.OUTPUT / "KPIS.json.gz").unlink(missing_ok=True)
+        print("\nno KPIS.json.gz: there are no OpenStreetMap etymology tags yet (python src/pipeline.py rebuild --refresh-osm)")
 
 
 def stage_bootstrap(clone=True):

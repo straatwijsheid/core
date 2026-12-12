@@ -81,6 +81,25 @@ def test_config_precedence_and_build_dir():
         assert "secret@example.org" not in out and "set" in out                                         # the contact is never printed
 
 
+def test_outputs_write_kpis_and_never_leave_an_old_file():
+    import config
+    import pipeline
+    old = config.ENRICHED, config.OUTPUT, pipeline.run
+    ran = []
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            config.ENRICHED, config.OUTPUT = Path(d), Path(d)
+            pipeline.run = lambda *a: ran.append(Path(a[0]).name)
+            (Path(d) / "KPIS.json.gz").write_bytes(b"from an earlier build")
+            pipeline.stage_kpis()                                               # no OSM tags: nothing to measure against
+            assert ran == [] and not (Path(d) / "KPIS.json.gz").exists()
+            (Path(d) / "osm_etymology.json").write_text("{}")
+            pipeline.stage_kpis()
+            assert ran == ["kpis.py"]
+        finally:
+            config.ENRICHED, config.OUTPUT, pipeline.run = old
+
+
 if __name__ == "__main__":
     fails = 0
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]

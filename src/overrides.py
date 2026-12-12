@@ -23,6 +23,7 @@ import config
 import knowledge
 
 LEGACY = "legacy_hand"
+CORRECTION_NOTE = "Reviewed correction: "   # how a corrections.json reason starts in `notes`; the map shows such a reason in the popup
 # Until 2026-11-22 all overrides were one file with one entry per street, so a rule that changed a street replaced the hand answer it had read.
 # Those answers were recovered from that file's history. Rules need them as input; wherever a rule layer still decides the street, that layer wins.
 REPLACED = "legacy_replaced"

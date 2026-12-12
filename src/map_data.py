@@ -13,6 +13,7 @@ import shapely
 
 import config
 import gemeenten
+import overrides
 import review_sheet
 from map_style import CATEGORY_COLORS, TRUSTED_ENTITY_SOURCES, subgroup_color
 from tiers import evidence_tier
@@ -60,6 +61,14 @@ def basis(row) -> str:
     return "rule" if source == "claude_knowledge" and isinstance(rule, str) and rule else source
 
 
+def reason(row) -> str | None:
+    """A reviewer's reason for this street (corrections.json), which the popup shows. Other notes are the pipeline's bookkeeping and stay out."""
+    note = row.get("notes")
+    if isinstance(note, str) and note.startswith(overrides.CORRECTION_NOTE):
+        return note[len(overrides.CORRECTION_NOTE):].strip() or None
+    return None
+
+
 def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten):
     """(buurt features, street features) per gemeente, the colour palette the street features index into, and the review sheets found."""
     bfeats = {g: [] for g in gemeente_codes}
@@ -104,6 +113,8 @@ def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
                 gsub = row["subcategory"] if isinstance(row["subcategory"], str) and row["subcategory"] else ""
                 gprops["c"] = row["category"] if isinstance(row["category"], str) else "unresolved"
                 gprops["s"] = gsub
+                if reason(row):
+                    gprops["r"] = reason(row)
             if row.get("analyzed", True) and row["name"] in sheets.get(row["gemeente_code"], {}):
                 gprops["a"] = sheets[row["gemeente_code"]][row["name"]]       # anchor of its buurt/section in the gemeente's review sheet
             feats[row["gemeente_code"]].append({"type": "Feature", "properties": gprops, "geometry": geom})
@@ -118,6 +129,8 @@ def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
         for key, field in (("d", "entity_description"), ("u", "source_url")):
             if isinstance(row[field], str) and row[field]:
                 props[key] = row[field]
+        if reason(row):
+            props["r"] = reason(row)
         if row["name"] in sheets.get(row["gemeente_code"], {}):
             props["a"] = sheets[row["gemeente_code"]][row["name"]]           # a named street the sheet asks about (e.g. an unconfirmed match)
         feats[row["gemeente_code"]].append({"type": "Feature", "properties": props, "geometry": geom})

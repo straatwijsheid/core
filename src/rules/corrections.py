@@ -9,6 +9,7 @@ import json
 from functools import lru_cache
 
 import knowledge
+import overrides
 
 from .base import Context, Override
 
@@ -33,5 +34,5 @@ def apply(ctx: Context, osm_records: list | None = None) -> list[Override]:
             if item:
                 label, desc, source, url = item["label"], item.get("description"), "osm_etymology", f"https://www.wikidata.org/wiki/{item['qid']}"
         out.append(Override(e["gemeente_code"], e["street"], e["category"], e.get("subcategory"), label, desc, e.get("confidence", 0.5),
-                            source=source, source_url=url, notes=f"Reviewed correction: {e['reason']}", rule=RULE))
+                            source=source, source_url=url, notes=f"{overrides.CORRECTION_NOTE}{e['reason']}", rule=RULE))
     return out

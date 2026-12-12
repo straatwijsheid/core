@@ -20,6 +20,12 @@ function swPopup(G, R) {
         if (g && g.rv) return "<br><a href='" + R.sheetBase + g.rv + "#" + esc(p.a) + "' target='_blank' rel='noopener'>" + ask + " Answer in the review sheet for " + esc(g.name) + "</a>";
         return "<br><a href='" + esc(formHref(p)) + "' target='_blank' rel='noopener'>" + ask + (unconfirmed ? " Help check it" : " Help name it") + "</a>";
       };
+      // a reviewer's reason (p.r), with any address in it made a link; only in the click popup
+      var why = function (p, brief) {
+        if (brief || !p.r) return "";
+        return "<div class='sw-why'><b>Why:</b> " + esc(p.r).replace(/https?:\/\/[^\s<]*[^\s<.,;:)]/g,
+          function (u) { return "<a href='" + u + "' target='_blank' rel='noopener'>" + u + "</a>"; }) + "</div>";
+      };
       // every street's popup has the route to the form; where the call to help above already goes there it is not repeated
       var tpl = function (f, brief) {
         var html = body(f, brief), href = esc(formHref(f.properties));
@@ -30,14 +36,14 @@ function swPopup(G, R) {
         var p = f.properties, h = "<b>" + esc(p.n) + "</b><br>";
         var tier = p.t ? "<br><span class='sw-muted'>Evidence tier " + p.t + ": " + esc(R.tiers[p.t]) + "</span>" : "";
         if (p.e === undefined) {
-          if (p.t === undefined || p.t === 5) return h + R.unresolved + (p.t === 5 && p.c && p.c !== "unresolved" ? "<br>Best guess: " + esc(p.c) + "/" + esc(p.s || "") : "") + tier + help(p, brief);
-          return h + "No specific namesake identified<br>Kind: " + esc(p.c) + (p.s ? "/" + esc(p.s) : "") + tier + help(p, brief);
+          if (p.t === undefined || p.t === 5) return h + R.unresolved + (p.t === 5 && p.c && p.c !== "unresolved" ? "<br>Best guess: " + esc(p.c) + "/" + esc(p.s || "") : "") + tier + why(p, brief) + help(p, brief);
+          return h + "No specific namesake identified<br>Kind: " + esc(p.c) + (p.s ? "/" + esc(p.s) : "") + tier + why(p, brief) + help(p, brief);
         }
         h += "Likely named after: <b>" + esc(p.e) + "</b>" + (p.d ? " &mdash; " + esc(brief && p.d.length > 200 ? p.d.slice(0, 200).replace(/ +[^ ]*$/, "") + "&hellip;" : p.d) : "");
         if (p.u && !brief) h += ' &nbsp;<a href="' + esc(p.u) + '" target="_blank" rel="noopener">[source]</a>';
         // the lookup's score would read as certainty next to "unconfirmed", so those show none
         return h + "<br>Category: " + esc(p.c) + "/" + esc(p.s || "") + (p.b === "wikidata_unconfirmed" ? "" : " &middot; confidence: " + p.l + " (" + p.f + ")")
-          + "<br>Basis: " + esc(R.basis[p.b] || p.b || "unknown") + tier + help(p, brief);
+          + "<br>Basis: " + esc(R.basis[p.b] || p.b || "unknown") + tier + why(p, brief) + help(p, brief);
       };
       return {esc: esc, tpl: tpl};
 }

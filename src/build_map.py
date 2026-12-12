@@ -14,7 +14,7 @@ from map_data import build_features, load, write_data
 from map_page import (DESIGN, MAP_DESCRIPTION, REVIEW_URL, SHEET_BASE, TAGLINE, UNRESOLVED_TEXT, footer, gemeente_panel, legend,
                       icon_head, seo_head, style)
 # re-exported: analyze.py, dictionary.py and the tests read these from here
-from map_style import CATEGORY_COLORS, SOURCE_LABELS, SUBGROUPS, TRUSTED_ENTITY_SOURCES, subgroup_color
+from map_style import CATEGORY_COLORS, RULE_BASIS, SOURCE_LABELS, SUBGROUPS, TRUSTED_ENTITY_SOURCES, subgroup_color
 from tiers import TIER_NAMES
 
 DEFAULT_GEMEENTE = config.MAP_DEFAULT_GEMEENTE   # the only gemeente switched on at load; the rest load when ticked
@@ -42,7 +42,7 @@ def main():
     gray_style = {"color": CATEGORY_COLORS["unresolved"], "weight": 1, "opacity": 0.5}
     registry = write_data(streets, buurten, gemeente_codes, bfeats, feats, sheets)
 
-    render = {"palette": palette, "basis": SOURCE_LABELS, "tiers": {str(k): v for k, v in TIER_NAMES.items()}, "gray": gray_style, "unresolved": UNRESOLVED_TEXT, "sheetBase": SHEET_BASE, "formUrl": REVIEW_URL}
+    render = {"palette": palette, "basis": {**SOURCE_LABELS, **RULE_BASIS}, "tiers": {str(k): v for k, v in TIER_NAMES.items()}, "gray": gray_style, "unresolved": UNRESOLVED_TEXT, "sheetBase": SHEET_BASE, "formUrl": REVIEW_URL}
     default = gemeenten.known(DEFAULT_GEMEENTE)
     initial = [default.lower()] if default in gemeente_codes else [g.lower() for g in gemeente_codes]
     m.get_root().html.add_child(folium.Element(gemeente_panel(registry, m.get_name(), render, initial)))

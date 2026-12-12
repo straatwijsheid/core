@@ -28,6 +28,7 @@ The classification of every street: a JSON list, one record per `(gemeente_code,
 | `evidence_tier` | integer 1 to 5 | How well-founded the label is, derived from the other fields by `src/tiers.py`: see [evidence tier](#evidence-tier). |
 | `highway` | text | The most street-like OpenStreetMap `highway` type among the street's ways (`residential`, `service`, `footway`...). |
 | `way_class` | enum | `street`, `path` or `planned`: see [way class](#way-class). |
+| `derived_by_rule` | text or null | The override layer whose automatic rule derived the answer; null when it came from elsewhere or was classified by hand. Not in the CSV. |
 
 ### `output/streets_classified.csv`
 
@@ -53,6 +54,7 @@ The same, flat, for spreadsheets (`src/export_csv.py`); adds `wijk` and `evidenc
 | `evidence_tier_name` | text | The tier's name (CSV only). |
 | `highway` | text | The most street-like OpenStreetMap `highway` type among the street's ways (`residential`, `service`, `footway`...). |
 | `way_class` | enum | `street`, `path` or `planned`: see [way class](#way-class). |
+| `derived_by_rule` | text or null | The override layer whose automatic rule derived the answer; null when it came from elsewhere or was classified by hand. Not in the CSV. |
 
 ### `enriched/buurt_themes_full.json`
 
@@ -266,7 +268,7 @@ How a classification was reached, in `streets_final.json` and the override layer
 | `buurt_theme_fallback` | No confident individual match; the kind is inferred from the buurt's theme (tier 4). |
 | `number_only` | The name is only a number (usually a numbered path): nothing to identify (tier 5). |
 | `title_heuristic` | The name starts with a person title (Burgemeester, Pastoor...): a person, not identified (tier 3). |
-| `claude_knowledge` | A classification from general knowledge: the first-wave hand and language-model classifications, and the rules' own output (tier 2 when it names a specific namesake, tier 3 or 4 for kinds). |
+| `claude_knowledge` | A classification from general knowledge: the first-wave hand and language-model classifications, and the rules' own output, which `derived_by_rule` marks (tier 2 when it names a specific namesake, tier 3 or 4 for kinds). |
 | `web_search` | Individually researched with a web source (tier 1). |
 | `osm_etymology` | OpenStreetMap's `name:etymology:wikidata` (or the street's own Wikidata item) names the namesake (tier 1). |
 | `osm_place` | Named like a hamlet, neighbourhood, stream, lake or park within 1 km (OpenStreetMap): a local name; the feature shows the place exists, not that the street is named for it. For a hamlet this reading also replaces other readings of the name. |

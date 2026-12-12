@@ -6,7 +6,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import _need_knowledge  # noqa: F401  (stops with a clear message when the knowledge repository is not checked out)
 
-from rules import audits, compound, directional, place_review, species, surnames, vocabulary   # noqa: E402
+from rules import audits, compound, directional, place_review, species, surnames, town_hall, vocabulary   # noqa: E402
+from tiers import evidence_tier                                                                   # noqa: E402
 from rules.base import Context, core                                                             # noqa: E402
 
 
@@ -113,6 +114,19 @@ def test_saint_labels_drop_the_road_word():
     out = labels.repair_saint_labels(ctx(rows))
     assert len(out) == 1 and out[0].entity_label == "Saint John"
     assert labels.repair_saint_labels(ctx([row("A", "Sint Janstraat", "person", "religious", "Saint John")])) == []
+
+
+def test_town_hall():
+    for name in ("Raadhuisstraat", "Raadhuisplein", "Oude Raadhuisstraat", "Achter 't Raadhuis", "Achter het Raadhuis", "'t Raadhuis"):
+        assert town_hall.matches(name), name
+    assert not town_hall.matches("Raadhuisvanstraat")
+    row = {"gemeente_code": "GM1507", "street": "Raadhuisstraat", "category": "person", "subcategory": "unspecified_individual", "source": "buurt_theme_fallback"}
+    named = {**row, "street": "Raadhuisplein", "category": "place", "subcategory": "local_landmark", "source": "claude_knowledge", "entity_label": "a named building"}
+    german = {**named, "street": "Raadhuislaan", "entity_label": "Rathaus"}
+    out = {o.street: o for o in town_hall.propose(Context(streets=[], final=[row, named, german]))}
+    assert set(out) == {"Raadhuisstraat", "Raadhuislaan"}                       # a specific answer is left alone, the German label is not
+    assert evidence_tier(out["Raadhuisstraat"].record()) == 3                  # the kind from the name: no individual building is asserted
+    assert evidence_tier(out["Raadhuislaan"].record()) == 2                    # relabelled, not demoted
 
 
 def test_corrections_apply_to_existing_streets_only():

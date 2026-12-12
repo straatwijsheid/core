@@ -17,12 +17,12 @@ The map is made of vector tiles in one PMTiles file that the page reads in range
 ## Each publication
 
 ```bash
-.venv/bin/python src/pipeline.py rebuild                # the map and its data in build/output/
+.venv/bin/python src/pipeline.py rebuild                # the map, its data and KPIS.json.gz in build/output/
 .venv/bin/python src/package_map.py                     # build/dist/straatwijsheid-map.zip (and the unzipped site, build/dist/site/)
 gh release download PREVIOUS_TAG --pattern KPIS.json.gz --output build/previous-KPIS.json.gz --clobber
 .venv/bin/python src/kpis.py --compare build/previous-KPIS.json.gz --examples 5   # read this before releasing
 .venv/bin/python src/audit.py score --list               # accuracy on the hand-checked sample, and judged answers that changed
-gh release create v0.1 build/dist/straatwijsheid-map.zip --title "v0.1" --notes "..."     # or: gh release upload TAG build/dist/straatwijsheid-map.zip --clobber
+gh release create v0.1 build/dist/straatwijsheid-map.zip build/output/KPIS.json.gz --title "v0.1" --notes "..."     # or: gh release upload TAG ... --clobber
 gh workflow run "publish map" -f tag=v0.1               # empty tag: the latest release
 .venv/bin/python src/review_sheet.py --export build/dist/review-inputs.json.gz   # what the review sheets are made from
 gh release upload v0.1 build/dist/review-inputs.json.gz  # then run "regenerate sheets" in the knowledge repository (Actions) for the new sheets
@@ -36,7 +36,7 @@ The workflow inserts the Cloudflare Web Analytics script (if `CF_BEACON_TOKEN` i
 
 **Size.** Pages takes a site of 1 GB, and a deployment times out after 10 minutes. A national-size test (354 gemeenten, 267,600 streets, synthetic) came to a 162 MB tile file, uploaded in under a minute and deployed in 30 seconds. Today's map (59 gemeenten) is 27 MB.
 
-Attach the measurements to the release too (`gh release upload TAG build/output/KPIS.json.gz`): the next release compares against them. The first release with them has nothing earlier to compare with.
+The measurements (`KPIS.json.gz`, written by every rebuild) go with the release: the next release compares against them. The first release with them has nothing earlier to compare with.
 
 ## Release measurements
 

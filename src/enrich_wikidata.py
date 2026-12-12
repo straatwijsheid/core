@@ -304,8 +304,20 @@ def _safe_lookup(name: str) -> dict:
         }
 
 
+def progress_line(count: int, todo: int, elapsed: float, now: float) -> str:
+    """One status line for a lookup run: how far, how fast, and when it should finish (at the average rate so far)."""
+    head = f"  {time.strftime('%H:%M', time.localtime(now))}  {count:,}/{todo:,} new names ({count / todo:.0%})"
+    if count >= todo:
+        return f"{head}  done in {elapsed / 60:.0f} min"
+    if count <= 0 or elapsed <= 0:
+        return f"{head}  rate not known yet"
+    rate = count / elapsed                      # names per second
+    left = (todo - count) / rate
+    return f"{head}  {rate * 60:.0f} names/min  ETA {time.strftime('%H:%M', time.localtime(now + left))} ({left / 60:.0f} min left)"
+
+
 def lookup_all_resumable(
-    street_names: list[str], cache_path, workers: int = 4, delay: float = 0.3
+    street_names: list[str], cache_path, workers: int = 4, delay: float = 0.3, every: float = 60.0
 ) -> None:
     """Append results to a JSONL cache, skipping names already present, so a
     long run can be killed and restarted without losing progress. Uses a
@@ -327,6 +339,9 @@ def lookup_all_resumable(
     todo = [n for n in street_names if n not in done]
     lock = threading.Lock()
     count = 0
+    start = reported = time.monotonic()
+    if todo:
+        print(f"Looking up {len(todo):,} new names; progress every {every:.0f} s", flush=True)
 
     def worker(name: str):
         nonlocal count
@@ -336,12 +351,14 @@ def lookup_all_resumable(
             nonlocal_write(result)
 
     def nonlocal_write(result):
-        nonlocal count
+        nonlocal count, reported
         with cache_path.open("a") as f:
             f.write(json.dumps(result, ensure_ascii=False) + "\n")
         count += 1
-        if count % 25 == 0:
-            print(f"  ...{count}/{len(todo)} new ({len(done) + count}/{len(street_names)} total)")
+        now = time.monotonic()
+        if count == len(todo) or now - reported >= every:
+            reported = now
+            print(progress_line(count, len(todo), now - start, time.time()), flush=True)     # flush: redirected output is buffered otherwise
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         list(pool.map(worker, todo))

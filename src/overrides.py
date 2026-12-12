@@ -106,6 +106,35 @@ def merged(exclude=(), upto: str | None = None) -> dict:
     return out
 
 
+# Layers that reword an answer someone already gave (a species name, a repaired label): the classification is still the hand one.
+REWORDING = ("label_cleanup", "species")
+REVIEWED = "corrections"            # decisions taken street by street, not a rule's output
+
+
+def by_rule(exclude=(), upto: str | None = None) -> dict:
+    """{(gemeente_code, street): layer} for the streets whose answer an automatic rule derived: the deciding layer is a rule's, and it does
+    not only repeat or reword a hand classification of the same street. What the map says about an answer's basis depends on this."""
+    hand, out = {}, {}
+    for name in LAYER_ORDER:
+        if name == upto:
+            break
+        if name in exclude:
+            continue
+        for o in load_layer(name):
+            key = (o["gemeente_code"], o["street"])
+            if name in FROZEN:
+                hand[key] = o
+                out.pop(key, None)
+                continue
+            h = hand.get(key)
+            same = h is not None and h["category"] == o["category"] and (name in REWORDING or h.get("entity_label") == o.get("entity_label"))
+            if name == REVIEWED or same:
+                out.pop(key, None)
+            else:
+                out[key] = name
+    return out
+
+
 def append_only(accepted: list[dict], proposed: list[dict]) -> tuple[list[dict], int, int]:
     """The layer for an APPEND_ONLY rule: every accepted entry unchanged, plus the proposals for streets without one.
     Returns (layer, number of proposals added, number of accepted entries the rule would answer differently today)."""

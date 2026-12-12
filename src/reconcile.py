@@ -266,6 +266,7 @@ def apply_manual_overrides(final: list[dict], exclude=(), upto: str | None = Non
     `upto` / `exclude` let a rule see the state below its own layer when it computes its proposals."""
     import overrides
     layers = overrides.merged(exclude=exclude, upto=upto)
+    rules = overrides.by_rule(exclude=exclude, upto=upto)
     for row in final:
         o = layers.get((row["gemeente_code"], row["street"]))
         if not o:
@@ -275,8 +276,13 @@ def apply_manual_overrides(final: list[dict], exclude=(), upto: str | None = Non
             "entity_label": o.get("entity_label"), "entity_description": o.get("entity_description"),
             "confidence": o["confidence"], "source": o["source"],
             "source_url": o.get("source_url"),
-            "notes": o.get("notes") or f"manually researched ({o['source']})",
+            "derived_by_rule": rules.get((row["gemeente_code"], row["street"])),
         })
+        note = o.get("notes")
+        if not note or note.startswith("manually researched"):          # a rule may have copied that note from the state it read
+            rule = row["derived_by_rule"]
+            note = f"derived by the {rule} rule, not individually researched" if rule else f"manually researched ({o['source']})"
+        row["notes"] = note
     return final
 
 

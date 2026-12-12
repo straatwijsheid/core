@@ -98,6 +98,9 @@ SOURCE_LABELS = {
     "claude_knowledge": "individually researched from general knowledge (not web-verified)",
 }
 
+# The "Basis" text of an answer a rule derived: not a source (the row's source stays), see map_data.basis
+RULE_BASIS = {"rule": "derived from the name by an automatic rule (not individually researched)"}
+
 
 # reconcile only keeps a plausible person for title_heuristic rows
 TRUSTED_ENTITY_SOURCES = {"wikidata", "wikidata_unconfirmed", "wikidata_surname_only", "web_search", "osm_etymology", "claude_knowledge", "title_heuristic"}

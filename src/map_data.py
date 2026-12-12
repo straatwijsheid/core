@@ -42,7 +42,7 @@ def load():
     keys = list(zip(streets["gemeente_code"], streets["name"]))
     for field, default in (("category", "unresolved"), ("subcategory", None), ("confidence", None),
                            ("source", None), ("entity_label", None), ("entity_description", None),
-                           ("buurt_theme", None), ("source_url", None), ("evidence_tier", None), ("notes", None)):
+                           ("buurt_theme", None), ("source_url", None), ("evidence_tier", None), ("notes", None), ("derived_by_rule", None)):
         streets[field] = [final.get(k, {}).get(field, default) for k in keys]
 
     streets["analyzed"] = [k in final for k in keys]
@@ -51,6 +51,13 @@ def load():
     gemeente_codes = sorted(streets["gemeente_code"].unique(), key=lambda c: (gemeenten.name_of(c), c))   # in name order, as before
     analyzed_gemeenten = set(streets.loc[streets["analyzed"], "gemeente_code"])
     return streets, buurten, themes, gemeente_codes, analyzed_gemeenten
+
+
+def basis(row) -> str:
+    """The key of the popup's "Basis" text (map_style.SOURCE_LABELS): the source, except that a rule's answer says it is a rule's."""
+    source = row["source"] if isinstance(row["source"], str) else ""
+    rule = row.get("derived_by_rule")
+    return "rule" if source == "claude_knowledge" and isinstance(rule, str) and rule else source
 
 
 def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten):
@@ -107,7 +114,7 @@ def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
         conf = None if conf is None or conf != conf else conf
         props = {"n": row["name"], "k": color_index(color), **({"w": W[row["way_class"]]} if W.get(row.get("way_class")) else {}), "e": entity, "c": row["category"], "s": subcat or "",
                  "f": conf, "l": "high" if (conf or 0) >= 0.75 else "medium" if (conf or 0) >= 0.5 else "low",
-                 "b": row["source"] if isinstance(row["source"], str) else "", "t": int(row["evidence_tier"])}
+                 "b": basis(row), "t": int(row["evidence_tier"])}
         for key, field in (("d", "entity_description"), ("u", "source_url")):
             if isinstance(row[field], str) and row[field]:
                 props[key] = row[field]

@@ -43,6 +43,22 @@ def test_later_layer_wins_and_exclude_upto():
         assert (CODE, "C") not in O.merged(upto="vocabulary")
 
 
+def test_a_rules_answer_says_so_and_a_hand_answer_it_repeats_does_not():
+    import map_data
+    import reconcile
+    with Tmp():
+        O.write_layer("legacy_hand", [entry("Repeated", "same"), entry("Changed", "hand"), entry("Reworded", "tree")])
+        O.write_layer("vocabulary", [entry("New", "v"), entry("Changed", "v"), entry("Repeated", "same"), entry("Checked", "v")])
+        O.write_layer("species", [entry("Reworded", "Black alder")])
+        O.write_layer("corrections", [entry("Checked", "reviewed")])
+        assert O.by_rule() == {(CODE, "New"): "vocabulary", (CODE, "Changed"): "vocabulary"}
+        rows = [{"gemeente_code": CODE, "street": s} for s in ("New", "Repeated")]
+        new, repeated = reconcile.apply_manual_overrides(rows)
+        assert new["derived_by_rule"] == "vocabulary" and "not individually researched" in new["notes"]
+        assert repeated["derived_by_rule"] is None and repeated["notes"].startswith("manually researched")
+        assert map_data.basis(new) == "rule" and map_data.basis(repeated) == "claude_knowledge"
+
+
 def test_diff_reports_regeneration():
     old = [entry("A", "x"), entry("B", "y"), entry("C", "z")]
     new = [entry("A", "x"), entry("B", "changed"), entry("D", "new")]

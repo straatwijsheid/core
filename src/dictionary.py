@@ -201,6 +201,7 @@ KNOWLEDGE_FILES = {
     "common_stems.txt": "Dutch words street names are built from (akker, bos, weg...): a name made only of these is an ordinary compound.",
     "common_compounds.txt": "Street names that are ordinary compounds, one per line.",
     "rule_exclusions.json": "Rule proposals reviewed and rejected: rule to `{street: reason}`.",
+    "wrong_namesakes.json": "Street name without its road word to the automatically matched labels that are wrong (`wrong`), the reviewed answer (`category`, `subcategory`, `label`, `description`; none: a person who is not identified) and why.",
     "rules_status.json": "`disabled`: rule to a dated reason; a disabled rule is left out of runs that name no rule.",
     "theme_labels.json": "Plain-language names of street kinds, used to word derived buurt themes.",
     "osm_entity_kinds.json": "Reviewed `[category, subcategory, description]` for Wikidata items that OpenStreetMap etymology tags point to.",

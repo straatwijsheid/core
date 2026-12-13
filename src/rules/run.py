@@ -28,7 +28,7 @@ import config  # noqa: E402
 import gemeenten  # noqa: E402
 import overrides  # noqa: E402
 
-from rules import alias_match, audits, corrections, finer_type, stage_names, verified, directional, effects, hamlets, labels, osm, place_review, species, surnames, unconfirmed, vocabulary, osm_thing_link, town_hall    # noqa: E402
+from rules import alias_match, audits, corrections, finer_type, stage_names, verified, directional, effects, hamlets, labels, osm, place_review, species, surnames, unconfirmed, vocabulary, osm_thing_link, town_hall, wrong_namesake    # noqa: E402
 from rules.base import Context, Override                                               # noqa: E402
 from tiers import evidence_tier                                                               # noqa: E402
 
@@ -101,6 +101,7 @@ RULES = {
     "hamlet_names": (hamlets.propose, "street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings"),
     "osm_thing_link": (rule_osm_thing_link, "a tier-2 thing whose street OpenStreetMap links to a Wikidata item -> the same answer verified (tier 1)"),
     "osm_places": (rule_osm_places, "street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2"),
+    "wrong_namesake": (wrong_namesake.propose, "automatic matches known to name the wrong person (Hemma for Queen Emma) -> the reviewed answer, or unidentified"),
     "name_resolver": (rule_name_resolver, "name-level resolver: kinds (and backed names) for streets at tiers 3-5, reviewed-safe changes only"),
     "corrections": (rule_corrections, "reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json"),
     "label_cleanup": (labels.repair_saint_labels, "saint labels that repeat the road word (Saint Janstraat -> Saint John)"),
@@ -179,7 +180,7 @@ def disabled() -> dict:
     return json.loads(STATUS.read_text()).get("disabled", {}) if STATUS.exists() else {}
 
 
-TIER1_EXEMPT = ("stage_name_match", "wikidata_alias_match", "wikidata_finer_type", "wikidata_place_review", "unconfirmed_match", "hamlet_names", "corrections", "osm_etymology")
+TIER1_EXEMPT = ("wrong_namesake", "stage_name_match", "wikidata_alias_match", "wikidata_finer_type", "wikidata_place_review", "unconfirmed_match", "hamlet_names", "corrections", "osm_etymology")
 
 
 def excluded_streets(n: str) -> dict:

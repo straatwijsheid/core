@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import _need_knowledge  # noqa: F401  (stops with a clear message when the knowledge repository is not checked out)
 
-from rules import audits, compound, directional, place_review, species, surnames, town_hall, vocabulary   # noqa: E402
+from rules import audits, compound, directional, place_review, species, surnames, town_hall, vocabulary, wrong_namesake   # noqa: E402
 from tiers import evidence_tier                                                                   # noqa: E402
 from rules.base import Context, core                                                             # noqa: E402
 
@@ -127,6 +127,27 @@ def test_town_hall():
     assert set(out) == {"Raadhuisstraat", "Raadhuislaan"}                       # a specific answer is left alone, the German label is not
     assert evidence_tier(out["Raadhuisstraat"].record()) == 3                  # the kind from the name: no individual building is asserted
     assert evidence_tier(out["Raadhuislaan"].record()) == 2                    # relabelled, not demoted
+
+
+def test_wrong_namesake_replaces_only_the_listed_automatic_match():
+    cases = {"emma": {"wrong": ["Hemma"], "subcategory": "monarch_statesman", "label": "Queen Emma", "reason": "x"}, "louise": {"wrong": ["Louise"], "reason": "y"}}
+    base = dict(gemeente_code="GM0654", category="person", subcategory="other")
+    rows = [dict(base, street="Emmastraat", entity_label="Hemma", source="wikidata_unconfirmed"),
+            dict(base, street="Louiselaan", entity_label="Louise", source="wikidata"),
+            dict(base, street="Emmalaan", entity_label="Hemma", source="claude_knowledge"),
+            dict(base, street="Emmaplein", entity_label="Queen Emma", source="wikidata")]
+    out = {o.street: o for o in wrong_namesake.propose(Context(streets=[], final=rows), cases)}
+    assert sorted(out) == ["Emmastraat", "Louiselaan"]
+    assert out["Emmastraat"].entity_label == "Queen Emma" and out["Louiselaan"].entity_label is None
+
+
+def test_wrong_namesake_withdraws_a_performer_found_by_one_word():
+    base = dict(gemeente_code="GM0654", category="person", subcategory="other", source="wikidata")
+    rows = [dict(base, street="Tamarastraat", entity_label="Tamara", entity_description="Spanish pop singer"),
+            dict(base, street="Molièrelaan", entity_label="Molière", entity_description="French playwright and actor"),
+            dict(base, street="Bruce Springsteenlaan", entity_label="Bruce Springsteen", entity_description="American singer")]
+    out = {o.street: o for o in wrong_namesake.propose(Context(streets=[], final=rows), {})}
+    assert sorted(out) == ["Tamarastraat"] and out["Tamarastraat"].entity_label is None
 
 
 def test_corrections_apply_to_existing_streets_only():

@@ -16,6 +16,27 @@ from tiers import evidence_tier  # src/ is on sys.path when run as a script
 
 CONFIDENT_THRESHOLD = 0.7
 STRONG_THEME_THRESHOLD = 0.8
+# subcategories that only say "which kind could not be told"
+CATCH_ALL = (None, "other", "unspecified_individual")
+
+
+def guesses_person(theme) -> bool:
+    """Whether the kind a theme would assign is a person."""
+    if theme.get("category") != "mixed":
+        return theme.get("category") == "person"
+    subthemes = theme.get("subthemes", [])
+    return bool(subthemes) and max(subthemes, key=lambda s: s.get("share", 0)).get("category") == "person"
+
+
+def assigns_a_kind(theme) -> bool:
+    """Whether a theme may label other streets. A derived theme made of catch-all answers is the pipeline's own unsure guesses
+    ("Mostly unspecified_individual"), not a naming theme. Hand-written themes are always trusted."""
+    if theme.get("source") != "derived_from_street_classification":
+        return True
+    if theme.get("category") != "mixed":
+        return theme.get("subcategory") not in CATCH_ALL
+    subthemes = theme.get("subthemes", [])
+    return bool(subthemes) and max(subthemes, key=lambda s: s.get("share", 0)).get("subcategory") not in CATCH_ALL
 
 # sources whose entity_label/entity_description reflect an actual identification,
 # as opposed to a rejected/weak guess or a generic theme inference
@@ -165,7 +186,10 @@ def reconcile(wikidata_results: list[dict], context: dict, themes_by_buurt: dict
             final.append(row)
             continue
 
-        theme_conf = theme.get("confidence", 0.0)
+        # a person guess that a surname match already made stays where it was (tier 4): dropping the theme there would
+        # promote the bare surname match to tier 3, which it has not earned
+        keeps_surname = row["source"] == "wikidata_surname_only" and guesses_person(theme)
+        theme_conf = theme.get("confidence", 0.0) if assigns_a_kind(theme) or keeps_surname else 0.0
         theme_category = theme.get("category")
 
         agrees = (

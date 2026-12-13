@@ -62,6 +62,8 @@ Notes per stage:
    change report (`output/OSM_CHANGES.md`) so a refresh shows what changed in OpenStreetMap.
 6. **rules.** Rules add what Wikidata cannot (species, composers, saints, directional roads, titles...), each into its own override layer. `--check` only prints what each rule proposes and how that compares with the data now; `--apply RULE`
    writes that rule's layer and prints how the layer changed. See [src/rules/README.md](../src/rules/README.md). Rules that need human review stay a human step, which is why `pipeline.py add` only checks.
+   For new gemeenten, finish with every enabled rule (`--apply` with no rule named): review what it would change, exclude what is wrong, apply with `--accept-effects`, rebuild, and run `rules/run.py --verify`, which must pass. A rule left out
+   there stays pending, and `--verify` fails until it is applied or its proposals are excluded.
 7. **outputs.** Analyse whether themes cluster by wijk, build the map, export the CSVs, print the evidence-tier counts. `output/PROVENANCE.json` records the code commit, the knowledge commit and the OSM snapshot dates the build came from.
 
 ## Order matters

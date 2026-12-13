@@ -321,12 +321,13 @@ Layers are applied in this order; a later one wins on the same street. `legacy_h
 | 16 | `theme_forced_name_fit` | labels forced by a buurt theme need support from the name itself |
 | 17 | `wikidata_place_review` | accepted Wikidata place matches that are not places, or have a misleading description |
 | 18 | `unconfirmed_match` | automatic Wikidata matches that another match could replace and nothing supports -> same name, unconfirmed (tier 2) |
-| 19 | `name_resolver` | name-level resolver: kinds (and backed names) for streets at tiers 3-5, reviewed-safe changes only |
-| 20 | `town_hall` | Raadhuis streets -> named for the town hall, tier 3 (also replaces the German label Rathaus) |
-| 21 | `osm_places` | street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2 |
-| 22 | `hamlet_names` | street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings |
-| 23 | `osm_etymology` | OpenStreetMap name:etymology(:wikidata) -> the namesake, tier 1 (conflicts with our tier 1-2 are left alone) |
-| 24 | `corrections` | reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json |
+| 19 | `wrong_namesake` | automatic matches known to name the wrong person (Hemma for Queen Emma) -> the reviewed answer, or unidentified |
+| 20 | `name_resolver` | name-level resolver: kinds (and backed names) for streets at tiers 3-5, reviewed-safe changes only |
+| 21 | `town_hall` | Raadhuis streets -> named for the town hall, tier 3 (also replaces the German label Rathaus) |
+| 22 | `osm_places` | street named like a hamlet/neighbourhood/stream/lake/park within 1 km (OSM) -> place / local name, tier 2 |
+| 23 | `hamlet_names` | street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings |
+| 24 | `osm_etymology` | OpenStreetMap name:etymology(:wikidata) -> the namesake, tier 1 (conflicts with our tier 1-2 are left alone) |
+| 25 | `corrections` | reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json |
 
 ## Knowledge files
 
@@ -345,6 +346,7 @@ Layers are applied in this order; a later one wins on the same street. `legacy_h
 | `common_stems.txt` | Dutch words street names are built from (akker, bos, weg...): a name made only of these is an ordinary compound. |
 | `common_compounds.txt` | Street names that are ordinary compounds, one per line. |
 | `rule_exclusions.json` | Rule proposals reviewed and rejected: rule to `{street: reason}`. |
+| `wrong_namesakes.json` | Street name without its road word to the automatically matched labels that are wrong (`wrong`), the reviewed answer (`category`, `subcategory`, `label`, `description`; none: a person who is not identified) and why. |
 | `rules_status.json` | `disabled`: rule to a dated reason; a disabled rule is left out of runs that name no rule. |
 | `theme_labels.json` | Plain-language names of street kinds, used to word derived buurt themes. |
 | `osm_entity_kinds.json` | Reviewed `[category, subcategory, description]` for Wikidata items that OpenStreetMap etymology tags point to. |

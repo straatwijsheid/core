@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from reconcile import assigns_a_kind, guesses_person
+from reconcile import as_ordinary_word, assigns_a_kind, guesses_person, ordinary_words
 
 DERIVED = "derived_from_street_classification"
 
@@ -29,6 +29,14 @@ def test_hand_written_themes_are_trusted():
 def test_the_kind_a_theme_would_assign():
     assert guesses_person(theme("person", "unspecified_individual"))
     assert not guesses_person(theme("mixed", subthemes=[{"category": "thing", "share": 0.5}, {"category": "person", "share": 0.4}]))
+
+
+def test_an_ordinary_word_is_not_a_person_because_it_is_also_a_surname():
+    words = ordinary_words()
+    assert {"Bakkerstraat", "Oeverweg"} <= words and not {"Franklinstraat", "Evertsenstraat"} & words
+    row = {"category": "person", "subcategory": "unspecified_individual", "entity_label": "Bakker", "source": "wikidata_surname_only"}
+    as_ordinary_word(row)
+    assert row["category"] == "unresolved" and row["entity_label"] is None and row["source"] == "surname_unsupported"
 
 
 if __name__ == "__main__":

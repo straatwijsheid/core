@@ -112,6 +112,20 @@ def as_number_only(row: dict) -> None:
     row.pop("source_url", None)
 
 
+def ordinary_words() -> set:
+    """Street names that are an everyday word or field name (knowledge/global/not_surnames.txt)."""
+    path = config.GLOBAL / "not_surnames.txt"
+    if not path.exists():
+        return set()
+    return {line.strip() for line in path.read_text().splitlines() if line.strip() and not line.startswith("#")}
+
+
+def as_ordinary_word(row: dict) -> None:
+    """A family-name match on an ordinary word is no evidence of a person (core#26)."""
+    row.update(category="unresolved", subcategory=None, entity_label=None, entity_description=None, confidence=0.25, source="surname_unsupported",
+               notes="Wikidata matched the word as a family name, but the street name is an ordinary word; no namesake identified")
+
+
 def load_json(path: Path):
     return json.loads(path.read_text())
 
@@ -123,6 +137,7 @@ def reconcile(wikidata_results: list[dict], context: dict, themes_by_buurt: dict
     final = []
     unplaced = [{"gemeente": None, "gemeente_code": None, "buurt": None}]
     pairs = [(r, place) for r in wikidata_results for place in context.get(r["street"], unplaced)]
+    words = ordinary_words()
     for r, place in pairs:
         street = r["street"]
         buurt = place["buurt"]
@@ -182,6 +197,11 @@ def reconcile(wikidata_results: list[dict], context: dict, themes_by_buurt: dict
             final.append(row)
             continue
 
+        ordinary = row["source"] == "wikidata_surname_only" and street in words
+        if ordinary:
+            as_ordinary_word(row)
+            wd_category, wd_conf = row["category"], row["confidence"]
+
         if theme is None:
             final.append(row)
             continue
@@ -190,6 +210,8 @@ def reconcile(wikidata_results: list[dict], context: dict, themes_by_buurt: dict
         # promote the bare surname match to tier 3, which it has not earned
         keeps_surname = row["source"] == "wikidata_surname_only" and guesses_person(theme)
         theme_conf = theme.get("confidence", 0.0) if assigns_a_kind(theme) or keeps_surname else 0.0
+        if ordinary and guesses_person(theme):
+            theme_conf = 0.0  # an ordinary word is not made a person by its neighbours
         theme_category = theme.get("category")
 
         agrees = (

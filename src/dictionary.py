@@ -197,6 +197,7 @@ KNOWLEDGE_FILES = {
     "species_streets.txt": "`Street=English|Latin|stem`: street names the stems miss, exact.",
     "directional_places.json": "Places that directional roads lead to: `places` (stem to place), `foreign` (places abroad), `also_directional`.",
     "place_match_corrections.json": "Reviewed Wikidata place matches: `not_a_place` and `named_places`.",
+    "not_surnames.txt": "Street names that are an everyday word, trade or field name; a Wikidata family-name match on them does not make them a person.",
     "common_words.txt": "Ordinary words and names, one per line, that are not namesakes.",
     "common_stems.txt": "Dutch words street names are built from (akker, bos, weg...): a name made only of these is an ordinary compound.",
     "common_compounds.txt": "Street names that are ordinary compounds, one per line.",

@@ -84,6 +84,75 @@ Notes per stage:
 - **PDOK** (CBS buurten) needs no key. See [NOTICE.md](../NOTICE.md) for the terms of every source.
 - None of the unit tests need the network.
 
+## Long lookups on a Raspberry Pi (or any small always-on machine)
+
+The two stages that take hours, the street-name lookups (`enrich_wikidata.py`, about 100 names a minute) and the candidate lists (`wikidata_candidates.py`, about 7 s a name), need only a list of names and the internet.
+`src/remote_lookup.py` runs just those, elsewhere, and writes the same JSONL cache files. A job is a folder `<build>/remote/JOB/` with `in/` (names) and `out/` (results).
+
+```
+Mac                                           Pi / VM
+export JOB  ──(rsync or Azure blob)──►  in/streets.txt, in/candidates.txt
+                                              run JOB     (retry + backoff, resumable)
+merge JOB   ◄──(rsync or Azure blob)──  out/all_streets_wikidata.jsonl, out/wikidata_candidates.jsonl
+```
+
+**On the Mac** (first `python src/acquire.py Ede Barneveld`, so `streets.geojson` has the new gemeenten; then export instead of letting `pipeline.py add` run the slow wikidata stage; `add` afterwards skips acquire and finds the lookups cached):
+
+```bash
+.venv/bin/python src/remote_lookup.py export veluwe --gemeente Ede --gemeente Barneveld      # streets.txt: names the cache has not looked up
+.venv/bin/python src/remote_lookup.py export veluwe --gemeente Ede --candidates              # candidates.txt too (only once the street lookups are merged and reconciled)
+```
+
+**Hand-off, rsync:** `rsync -av build/remote/veluwe/ pi:straatwijsheid/build/remote/veluwe/` and back with the `out/` folder the other way.
+
+**Hand-off, Azure Storage (optional, no extra package):** create a storage account and a private container, then a SAS URL for the container with read, write, create and list rights and a short expiry
+(portal: Container > Shared access tokens; it is a secret like a password). Put it on both machines in `STREETS_BLOB_SAS_URL` or `blob_sas_url` in the git-ignored `config.local.toml`. Never commit it, and never put it in a workflow file.
+Then `export ... --upload` on the Mac, `run veluwe --download --sync-every 30` on the Pi (it also uploads its results every 30 minutes and at the end, so progress is safe and visible), and `merge veluwe --download` on the Mac.
+Blobs are named `jobs/JOB/in/<file>` and `jobs/JOB/out/<file>`. A GitHub Action that needs the results can fetch them the same way: store the SAS URL as a repository secret, expose it as `STREETS_BLOB_SAS_URL`,
+and run `python src/remote_lookup.py download JOB out` (needs `requests` only). No workflow does this yet: the deploy workflow takes a finished, packaged map from a release, and the caches are inputs of the build, not of the deploy.
+
+**On the Pi:**
+
+```bash
+git clone https://github.com/straatwijsheid/core.git straatwijsheid && cd straatwijsheid
+python3 -m venv .venv && .venv/bin/pip install requests          # all the lookup needs; not geopandas, osmium or the rest of requirements.txt
+export WIKIDATA_CONTACT='...'          # or wikidata_contact in config.local.toml; the run refuses to start without one; never commit it
+.venv/bin/python src/remote_lookup.py run veluwe                  # add --download / --sync-every 30 for the Azure route
+```
+
+Run it under `tmux`, or as a systemd service so it survives logouts and restarts itself after a reboot or a crash (a restart resumes, nothing is looked up twice). `/etc/systemd/system/straatwijsheid-lookup.service`
+(use your own user and paths; the contact goes in a root-only file, not in the unit):
+
+```ini
+[Unit]
+Description=Straatwijsheid Wikidata lookups
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/straatwijsheid
+EnvironmentFile=/etc/straatwijsheid.env
+ExecStart=/home/pi/straatwijsheid/.venv/bin/python src/remote_lookup.py run veluwe --download --sync-every 30
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`/etc/straatwijsheid.env` (mode 600) holds `WIKIDATA_CONTACT=...` and, for Azure, `STREETS_BLOB_SAS_URL=...`. Follow it with `journalctl -fu straatwijsheid-lookup`; it prints progress, rate and ETA. Set `Restart=no` or stop it when the run is `Done`, since a finished job exits cleanly.
+
+**Merging:** `merge JOB` appends to `build/enriched/all_streets_wikidata.jsonl` and `wikidata_candidates.jsonl` the rows the Mac does not have yet, and skips failed lookups (they are never written on the Pi; after the last retry the name is left out so the next run tries it again).
+After that `pipeline.py add` and `wikidata_candidates.py` find the names cached ("Resuming: N/N already cached") and go straight on. Do not merge while a lookup on the Mac is appending to the same file.
+
+**What the Pi needs:** Python 3.11 or newer (`config.py` uses `tomllib`) and `requests`. It does not need the 2.6 GB `build/` directory, the Geofabrik extract, the knowledge repository, geopandas, pyogrio, shapely or osmium: `remote_lookup.py run` imports none of them
+(checked: after importing the lookup code no geopandas, pandas, numpy or shapely is loaded). Use 64-bit Raspberry Pi OS, which is based on Debian (Debian 13 "trixie" ships Python 3.13, Debian 12 "bookworm" 3.11, per the Debian release notes; both satisfy this; the Python version of a given Raspberry Pi OS image was not checked on a Pi).
+Only the lookup side is needed, so the project's Python 3.14 and the aarch64 wheels for the geo libraries are not an issue for this job; running the whole pipeline on a Pi is a different matter and is untested.
+
+**Tested:** the export, run, merge round trip with a mock lookup (including dropped connections, a name that never works, an interrupted run that resumes, and that the normal lookup reads the merged file as cached): `tests/test_remote_lookup.py`.
+Four street names and two candidate lists were also fetched live from Wikidata on the Mac and merged. **Not tested:** any actual Raspberry Pi hardware or Raspberry Pi OS, the systemd unit above, and the Azure Storage calls (the REST requests follow the Put Blob / Get Blob API but no storage account was used).
+
 ## Where things live
 
 `python src/config.py` prints where everything is and which settings are in effect. Lookup order for each setting: environment variable, then `config.local.toml` (copy `config.example.toml`), then the default.

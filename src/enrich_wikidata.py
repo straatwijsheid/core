@@ -317,13 +317,14 @@ def progress_line(count: int, todo: int, elapsed: float, now: float) -> str:
 
 
 def lookup_all_resumable(
-    street_names: list[str], cache_path, workers: int = 4, delay: float = 0.3, every: float = 60.0
+    street_names: list[str], cache_path, workers: int = 4, delay: float = 0.3, every: float = 60.0, lookup=None
 ) -> None:
     """Append results to a JSONL cache, skipping names already present, so a
     long run can be killed and restarted without losing progress. Uses a
     small thread pool since each lookup is a couple of blocking HTTP calls;
     the shared requests.Session's Retry adapter backs off on 429s so workers
-    self-throttle if we go too fast."""
+    self-throttle if we go too fast. `lookup(name)` replaces the default lookup; if it returns None the name is not written (so a later run
+    tries it again; remote_lookup.py uses this to keep failed lookups out of the cache)."""
     import threading
     from concurrent.futures import ThreadPoolExecutor
 
@@ -346,14 +347,15 @@ def lookup_all_resumable(
     def worker(name: str):
         nonlocal count
         time.sleep(delay)
-        result = _safe_lookup(name)
+        result = (lookup or _safe_lookup)(name)
         with lock:
             nonlocal_write(result)
 
     def nonlocal_write(result):
         nonlocal count, reported
-        with cache_path.open("a") as f:
-            f.write(json.dumps(result, ensure_ascii=False) + "\n")
+        if result is not None:
+            with cache_path.open("a") as f:
+                f.write(json.dumps(result, ensure_ascii=False) + "\n")
         count += 1
         now = time.monotonic()
         if count == len(todo) or now - reported >= every:

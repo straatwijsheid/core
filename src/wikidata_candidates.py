@@ -15,7 +15,7 @@ import time
 
 import config
 import enrich_wikidata as W
-from rules import unconfirmed
+# rules.unconfirmed (and with it the analysis code) is imported where needed, so a Raspberry Pi that only fetches does not need geopandas (remote_lookup.py)
 
 GAP, CHUNK = 4.0, 25
 
@@ -68,12 +68,23 @@ def entities(qids: list[str]) -> dict[str, dict]:
 
 def missing() -> list[str]:
     import reconcile
+    from rules import unconfirmed
     rows = reconcile.compute_final(exclude=unconfirmed.NOT_JUDGED)
     have = unconfirmed.load_candidates() if unconfirmed.CANDIDATES.exists() else {}
     return sorted({W.core_name(r["street"]) for r in unconfirmed.verified(rows)} - set(have))
 
 
+def fetch_rows(names: list[str]) -> list[dict]:
+    """The candidate-list rows (one per name, the format of wikidata_candidates.jsonl) for these names."""
+    found = {name: search(name) for name in names}
+    items = entities(sorted({h["id"] for _, hits in found.values() for h in hits}))
+    return [{"core": name, "lang": language,
+             "hits": [dict(items[h["id"]], label=h.get("label"), description=h.get("description"), match=(h.get("match") or {}).get("text")) for h in hits]}
+            for name, (language, hits) in found.items()]
+
+
 def main(argv=None) -> int:
+    from rules import unconfirmed
     args = sys.argv[1:] if argv is None else argv
     todo = missing()
     print(f"{len(todo)} names without a candidate list", flush=True)
@@ -81,13 +92,10 @@ def main(argv=None) -> int:
         return 0
     config.ensure_dirs()
     for start in range(0, len(todo), CHUNK):
-        found = {name: search(name) for name in todo[start:start + CHUNK]}
-        items = entities(sorted({h["id"] for _, hits in found.values() for h in hits}))
+        rows = fetch_rows(todo[start:start + CHUNK])
         with unconfirmed.CANDIDATES.open("a") as f:
-            for name, (language, hits) in found.items():
-                rows = [dict(items[h["id"]], label=h.get("label"), description=h.get("description"), match=(h.get("match") or {}).get("text"))
-                        for h in hits]
-                f.write(json.dumps({"core": name, "lang": language, "hits": rows}, ensure_ascii=False) + "\n")
+            for row in rows:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
         print(f"{min(start + CHUNK, len(todo))} / {len(todo)}", flush=True)
     return 0
 

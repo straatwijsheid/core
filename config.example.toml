@@ -27,3 +27,6 @@
 # limits, one download a month) or "overpass" (queries).
 # osm_source = "extract"
 # osm_extract_dir = "build/raw/extract"
+
+# Azure Storage container SAS URL for hand-offs to another machine (src/remote_lookup.py). A secret: keep it only here or in the environment.
+# blob_sas_url = ""

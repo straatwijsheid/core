@@ -8,6 +8,7 @@ personal details such as the Wikidata contact) > default. `config.example.toml` 
   knowledge dir      STREETS_KNOWLEDGE_DIR   knowledge_dir           <repo>/knowledge   (the knowledge repository checked out; `pipeline.py bootstrap` clones it)
   knowledge repo     STREETS_KNOWLEDGE_REPO  knowledge_repo          https://github.com/straatwijsheid/knowledge.git
   Wikidata contact   WIKIDATA_CONTACT        wikidata_contact        (none: lookups work but are throttled harder)
+  blob container     STREETS_BLOB_SAS_URL    blob_sas_url            (none; the Azure Storage container SAS URL for remote_lookup.py hand-offs. A secret)
   Overpass URL       OVERPASS_URL            overpass_url            https://overpass-api.de/api/interpreter
   OSM source         OSM_SOURCE              osm_source              extract    (streets, etymology and places from the Geofabrik extract scanned by osm_extract.py; `overpass` queries Overpass instead)
   OSM extract dir    OSM_EXTRACT_DIR         osm_extract_dir         <build>/raw/extract

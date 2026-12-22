@@ -80,6 +80,12 @@ def test_harmonise_same_name():
     rows.append(row("G9", "Kerkstraat", "thing", "fauna", source="buurt_theme_fallback"))
     out = audits.harmonise_same_name(ctx(rows))
     assert len(out) == 1 and out[0].gemeente_code == "G9" and out[0].category == "place"
+    # automatic name matches get no vote, however many there are, but may themselves be replaced
+    melk = [row(f"W{i}", "Melkweg", "place", "river", "Melk", source="wikidata") for i in range(9)]
+    assert audits.harmonise_same_name(ctx(melk + [row("T", "Melkweg", "thing", "astronomy", "Milky Way", source="claude_knowledge")])) == []
+    hand = [row(f"H{i}", "Melkweg", "thing", "astronomy", "Milky Way", source="claude_knowledge") for i in range(4)]
+    out = audits.harmonise_same_name(ctx(melk[:2] + hand))
+    assert {o.gemeente_code for o in out} == {"W0", "W1"} and out[0].entity_label == "Milky Way"
     # a person majority is never harmonised by vote
     prow = [row(f"G{i}", "Willemstraat", "person", "monarch_statesman", "Willem") for i in range(4)] + [row("G9", "Willemstraat", "place", "local_landmark")]
     assert audits.harmonise_same_name(ctx(prow)) == []
@@ -157,6 +163,13 @@ def test_corrections_apply_to_existing_streets_only():
     streets = {(e["gemeente_code"], e["street"]) for e in entries}
     rows = [row(g, s, "place", "local_landscape_feature") for g, s in list(streets)[:3]]
     assert len(corrections.apply(ctx(rows))) == len(rows)                   # ones not present in the data are skipped
+
+
+def test_progress_line():
+    from rules.run import progress_line
+    assert progress_line(0, 4, "titles", 0, 0) == "... rule 1/4 (0% done): titles"
+    line = progress_line(2, 4, "species", 120, 0)
+    assert line.startswith("... rule 3/4 (50% done): species  60 s per rule  ETA ") and line.endswith("(2 min left)")
 
 
 if __name__ == "__main__":

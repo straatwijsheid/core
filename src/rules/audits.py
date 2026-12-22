@@ -20,6 +20,7 @@ from . import species
 # 1. same-name harmonisation
 # ----------------------------------------------------------------------------------------------
 HARMONISE = "same_name_harmonise"
+NAME_MATCHES = ("wikidata", "wikidata_unconfirmed")
 
 
 def _support(ctx: Context, row) -> int:
@@ -30,17 +31,20 @@ def _support(ctx: Context, row) -> int:
 def harmonise_same_name(ctx: Context, min_occurrences=4, majority=0.7) -> list[Override]:
     """A name that is clearly one thing in >=70% of its places, but different in a place where the buurt
     gives no support for the different reading, takes the majority classification. Person majorities are
-    left alone (the namesake may differ between gemeenten; the buurt must decide, see person_consensus)."""
+    left alone (the namesake may differ between gemeenten; the buurt must decide, see person_consensus).
+    Automatic Wikidata name matches get no vote: the same wrong match repeats in every gemeente with that name, so
+    counting them spreads it (Melkweg -> the river Melk) over streets that had it right."""
     out = []
     replaceable = THEME_SOURCES | {"wikidata_thing_match", "wikidata", "claude_knowledge"}
     for name, rows in ctx.by_name.items():
-        if len(rows) < min_occurrences:
+        votes = [r for r in rows if r["source"] not in NAME_MATCHES]
+        if len(votes) < min_occurrences:
             continue
-        counts = collections.Counter(broad(r["category"], r.get("subcategory")) for r in rows)
+        counts = collections.Counter(broad(r["category"], r.get("subcategory")) for r in votes)
         top, k = counts.most_common(1)[0]
-        if k == len(rows) or k / len(rows) < majority or top == "person":
+        if k / len(votes) < majority or top == "person":
             continue
-        maj = [r for r in rows if broad(r["category"], r.get("subcategory")) == top and r["source"] in TRUSTED]
+        maj = [r for r in votes if broad(r["category"], r.get("subcategory")) == top and r["source"] in TRUSTED]
         if not maj:
             continue
         kind = collections.Counter((r["category"], r.get("subcategory")) for r in maj).most_common(1)[0][0]
@@ -51,7 +55,7 @@ def harmonise_same_name(ctx: Context, min_occurrences=4, majority=0.7) -> list[O
             if r["source"] == "claude_knowledge" and r["category"] == "person":
                 continue
             out.append(Override(r["gemeente_code"], name, kind[0], kind[1], label[0], label[1], 0.4,
-                                notes=f"Harmonised with the same-named street elsewhere ({k}/{len(rows)} agree on '{top}'); the street's own buurt gave no support for a different reading",
+                                notes=f"Harmonised with the same-named street elsewhere ({k}/{len(votes)} agree on '{top}'); the street's own buurt gave no support for a different reading",
                                 rule=HARMONISE))
     return out
 

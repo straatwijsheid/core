@@ -20,6 +20,7 @@ import argparse
 import collections
 import json
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -187,6 +188,16 @@ def excluded_streets(n: str) -> dict:
     return json.loads(EXCLUSIONS.read_text()).get(n, {}) if EXCLUSIONS.exists() else {}
 
 
+def progress_line(done: int, total: int, name: str, elapsed: float, now: float) -> str:
+    """Where a run over several rules stands. The estimate assumes the rules left take as long as the average one so far."""
+    head = f"... rule {done + 1}/{total} ({done * 100 // total}% done): {name}"
+    if not done:
+        return head
+    per = elapsed / done
+    left = per * (total - done)
+    return f"{head}  {per:.0f} s per rule  ETA {time.strftime('%H:%M', time.localtime(now + left))} ({left / 60:.0f} min left)"
+
+
 def layer_for(n: str, ctx, proposals, force: bool = False):
     """The layer a rule's proposals make: (records, entries added, accepted entries it would answer differently). Apply never replaces a tier-1
     street unless the rule is exempt or `force` is given; an append-only layer keeps every accepted entry as stored."""
@@ -240,7 +251,9 @@ def main(argv=None):
     pending = {}                       # --apply: the layers computed so far; they are written only when all of them pass the guard
     before = None                      # the final data as it stands now (with `pending` when applying)
     start = None                       # the final data on disk: the guard judges the net result against it
-    for n in names:
+    began = time.time()
+    for i, n in enumerate(names):
+        print(progress_line(i, len(names), n, time.time() - began, time.time()), flush=True)     # flush: redirected output is buffered otherwise
         # what this rule sees: hand classifications and every rule layer *below* it, never its own layer or anything above
         # (a rule's proposals must not depend on its previous output, or regenerating would lose it)
         with overrides.pending(pending):

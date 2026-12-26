@@ -141,6 +141,7 @@ def main(argv=None):
     ap.add_argument("--apply-rules", nargs="+", metavar="RULE", help="regenerate these rules' override layers instead of only checking (name them; see rules/run.py --list)")
     ap.add_argument("--no-clone", action="store_true", help="bootstrap: do not clone the knowledge repository, only check it is there")
     ap.add_argument("--accept-effects", action="store_true", help="with --apply-rules: write layers even if streets would get a worse tier or a different answer (rules/run.py lists them first)")
+    ap.add_argument("--no-rules-check", action="store_true", help="add: skip printing what each rule proposes (slow; a wave applies the rules afterwards)")
     ap.add_argument("--themes", action="store_true", help="rebuild: also derive missing buurt themes")
     a = ap.parse_args(argv)
     if a.command == "bootstrap":
@@ -159,7 +160,7 @@ def main(argv=None):
         stage_themes(a.gemeenten)
     if a.refresh_osm:
         stage_osm()
-    if a.command == "add" or a.apply_rules:
+    if (a.command == "add" and not a.no_rules_check) or a.apply_rules:
         stage_rules(apply=a.apply_rules or (), accept_effects=a.accept_effects)
     stage_outputs()
 

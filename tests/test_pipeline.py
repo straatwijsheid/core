@@ -100,6 +100,13 @@ def test_outputs_write_kpis_and_never_leave_an_old_file():
             config.ENRICHED, config.OUTPUT, pipeline.run = old
 
 
+def test_wijken_of_one_buurt_have_nothing_to_compare():
+    import random
+    import analyze
+    assert analyze.permutation_test([["person"], ["place"]], random.Random(1)) is None
+    assert analyze.permutation_test([["person", "person"], ["place"]], random.Random(1))["observed"] == 1.0
+
+
 if __name__ == "__main__":
     fails = 0
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]

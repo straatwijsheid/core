@@ -47,7 +47,10 @@ def pooled_uniformity(wijken: list[list[str]]) -> float:
     return sum(Counter(w).most_common(1)[0][1] for w in kept) / sum(len(w) for w in kept)
 
 
-def permutation_test(wijken: list[list[str]], rng: random.Random) -> dict:
+def permutation_test(wijken: list[list[str]], rng: random.Random) -> dict | None:
+    """None when no wijk has two buurten (Ridderkerk: every wijk is one buurt), so there is nothing to compare."""
+    if not any(len(w) >= 2 for w in wijken):
+        return None
     sizes = [len(w) for w in wijken]
     pool = [x for w in wijken for x in w]
     observed = pooled_uniformity(wijken)
@@ -100,11 +103,14 @@ def main():
             rng = random.Random(SEED + zlib.crc32(f"{gemeente}|{level}".encode()))
             wijk_labels = [[labels_for(t)[level] for t in b] for b in wijken.values()]
             n_testable = sum(1 for w in wijk_labels if len(w) >= 2)
+            result = permutation_test(wijk_labels, rng)
+            if result is None:
+                continue
             tests.append({
                 "gemeente": gemeente, "gemeente_code": code, "level": level,
                 "wijken_total": len(wijken), "wijken_testable": n_testable,
                 "buurten_testable": sum(len(w) for w in wijk_labels if len(w) >= 2),
-                **permutation_test(wijk_labels, rng),
+                **result,
             })
 
     config.OUTPUT.mkdir(exist_ok=True)

@@ -46,6 +46,16 @@ def name_of(code: str) -> str:
     return index()[code]["name"]
 
 
+def label_of(code: str) -> str:
+    """The name the map shows. A former gemeente carries its successor, "Veghel (Meierijstad)", taken from `merged` in
+    knowledge/global/gemeenten.json. Only for display: data, keys and knowledge folders keep name_of()."""
+    entry = index()[code]
+    p = config.KNOWLEDGE / "global" / "gemeenten.json"
+    merged = json.loads(p.read_text()).get("merged", {}) if entry.get("historic") and p.exists() else {}
+    successor = merged.get(entry["name"], {}).get("pdok")
+    return f"{entry['name']} ({successor})" if successor and successor != entry["name"] else entry["name"]
+
+
 def province_of(code: str) -> str:
     return index()[code]["province"]
 

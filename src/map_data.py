@@ -199,10 +199,10 @@ def write_data(streets, buurten, gemeente_codes, bfeats, feats, sheets) -> list[
             f"(window.GM_DATA=window.GM_DATA||{{}})[{json.dumps(gid)}]="
             + json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + ";\n")
         gs = streets[streets["gemeente_code"] == g]
-        lookup_entries.append({"id": gid, "name": gemeenten.name_of(g), "province": gemeenten.province_of(g),
+        lookup_entries.append({"id": gid, "name": gemeenten.label_of(g), "province": gemeenten.province_of(g),
                                **({"historic": True} if gemeenten.index()[g].get("historic") else {})})
         minx, miny, maxx, maxy = gs.total_bounds
-        registry.append({"id": gid, "name": gemeenten.name_of(g), "streets": len(gs), "bounds": [[miny, minx], [maxy, maxx]],
+        registry.append({"id": gid, "name": gemeenten.label_of(g), "streets": len(gs), "bounds": [[miny, minx], [maxy, maxx]],
                          **({"rv": str(review_sheet.sheet_path(g).relative_to(config.KNOWLEDGE))} if g in sheets else {})})
     allb = [f for g in gemeente_codes for f in bfeats[g]]
     write_js(data_dir / "buurten.js",

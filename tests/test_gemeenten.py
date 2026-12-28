@@ -1,5 +1,6 @@
 """Gemeente identity: the CBS code is the key, the name is for display; two same-named gemeenten coexist in one build.
 Run with: .venv/bin/python tests/test_gemeenten.py"""
+import json
 import sys
 import tempfile
 import traceback
@@ -27,6 +28,20 @@ class Tmp:
     def __exit__(self, *a):
         config.KNOWLEDGE = self.old
         self.d.cleanup()
+
+
+def test_a_former_gemeente_is_labelled_with_its_successor_and_keeps_its_name():
+    with Tmp():
+        write_registry({"GM0860": ("Veghel", "Noord-Brabant"), "GM0772": ("Eindhoven", "Noord-Brabant")})
+        p = gemeenten.path()
+        data = json.loads(p.read_text())
+        data["gemeenten"]["GM0860"]["historic"] = True
+        p.write_text(json.dumps(data))
+        gemeenten._load.cache_clear()
+        (p.parent / "gemeenten.json").write_text(json.dumps({"merged": {"Veghel": {"pdok": "Meierijstad"}}}))
+        assert gemeenten.label_of("GM0860") == "Veghel (Meierijstad)"
+        assert gemeenten.name_of("GM0860") == "Veghel"
+        assert gemeenten.label_of("GM0772") == "Eindhoven"
 
 
 def test_resolution_by_code_and_name():

@@ -69,6 +69,12 @@ def _gemeente_filter(gemeente: str) -> str:
     )
 
 
+def split_off(pdok_name: str) -> tuple[str, ...]:
+    """Buurtcode prefixes of this CBS gemeente that have their own entry in `merged` (Weesp within Amsterdam):
+    they are fetched under that entry, so the gemeente itself leaves them out."""
+    return tuple(p for c in CONFIG.get("merged", {}).values() if c.get("pdok") == pdok_name for p in c.get("buurt_prefix", "").split(",") if p)
+
+
 def fetch_buurten(gemeente: str, pdok_name: str, prefix: str | None = None) -> gpd.GeoDataFrame:
     print("Fetching buurt (neighborhood) boundaries from PDOK/CBS")
     resp = requests.get(
@@ -89,6 +95,8 @@ def fetch_buurten(gemeente: str, pdok_name: str, prefix: str | None = None) -> g
     if prefix and prefix != "BU":
         prefixes = tuple(prefix.split(","))
         buurten = buurten[buurten["buurtcode"].str.startswith(prefixes)]
+    elif split_off(pdok_name):
+        buurten = buurten[~buurten["buurtcode"].str.startswith(split_off(pdok_name))]
 
     wijk_resp = requests.get(
         PDOK_WFS_URL,

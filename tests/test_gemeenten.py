@@ -154,6 +154,17 @@ def test_migrate_codes_renames_files_and_keeps_snapshot_history():
             config.RAW, acquire.RAW_DIR = old
 
 
+def test_a_gemeente_leaves_out_the_buurten_that_have_their_own_entry():
+    import acquire
+    old = acquire.CONFIG
+    acquire.CONFIG = {"merged": {"Weesp": {"pdok": "Amsterdam", "buurt_prefix": "BU0363SC,BU0363SD"}, "Veghel": {"pdok": "Meierijstad", "buurt_prefix": "BU194801"}}}
+    try:
+        assert acquire.split_off("Amsterdam") == ("BU0363SC", "BU0363SD")
+        assert acquire.split_off("Eindhoven") == ()
+    finally:
+        acquire.CONFIG = old
+
+
 if __name__ == "__main__":
     fails = 0
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]

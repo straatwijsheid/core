@@ -8,6 +8,7 @@ The code in this repository is MIT-licensed (see `LICENSE`). The data it process
 |---|---|---|---|
 | OpenStreetMap | street names and geometries, `name:etymology` tags, nearby places, the map's basemap tiles | ODbL 1.0 | credit "© OpenStreetMap contributors"; derived databases stay under ODbL (see below) |
 | CBS / PDOK | buurt and wijk boundaries, province and gemeente outlines (CBS Wijk- en buurtkaart via PDOK) | CC-BY 4.0 | credit CBS / PDOK |
+| Gemeente Rotterdam, *Straatnamen dataset openbaar* ([street name database](https://rotterdam.maps.arcgis.com/apps/instant/basic/index.html?appid=1adc2c33f8ad42b78073c7ec3e81b8cb)) | who or what Rotterdam streets are named after: names, years and roles, summarised from its descriptions | CC-BY 4.0 | credit Gemeente Rotterdam |
 | Wikidata | items, labels, descriptions (street-name matching, items referenced by OSM etymology tags) | CC0 1.0 | none (credit appreciated) |
 
 We use no Wikipedia text, Commons media or other CC-BY-SA material. Keep it that way: it would change the terms of everything below.
@@ -16,9 +17,9 @@ We use no Wikipedia text, Commons media or other CC-BY-SA material. Keep it that
 
 The map footer and `PROVENANCE.json` carry this line, with the build date and the code, knowledge and OSM snapshot versions:
 
-> Data © OpenStreetMap contributors (ODbL), CBS/PDOK (CC-BY 4.0), Wikidata (CC0).
+> Data © OpenStreetMap contributors (ODbL), CBS/PDOK (CC-BY 4.0), Gemeente Rotterdam (CC-BY 4.0), Wikidata (CC0).
 
-Keep it (or an equivalent that names all three) when you reuse a map, an export or a screenshot.
+Keep it (or an equivalent that names all four) when you reuse a map, an export or a screenshot.
 
 ## Reusing what we publish
 

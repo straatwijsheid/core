@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import config
 import gemeenten
+import knowledge
 import argparse
 import collections
 import json
@@ -66,6 +67,16 @@ def with_codes(data: dict) -> dict:
     for t in data["buurten"]:
         if "gemeente_code" not in t:
             t["gemeente_code"] = gemeenten.code_of(t["gemeente"])
+    return apply_published(data)
+
+
+def apply_published(data: dict) -> dict:
+    """A gemeente's own published buurt themes (<knowledge>/gemeenten/.../buurt_themes.json) replace the wording of ours. Only the wording:
+    category and confidence, which reconcile acts on, stay as derived."""
+    published = {(t["gemeente_code"], t["buurt"]): t["theme"] for t in knowledge.load_sharded("buurt_themes.json", "themes")}
+    for t in data["buurten"]:
+        if (t["gemeente_code"], t["buurt"]) in published:
+            t["theme"] = published[(t["gemeente_code"], t["buurt"])]
     return data
 
 

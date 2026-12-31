@@ -48,7 +48,7 @@ THEME_FIELDS = {
     "gemeente_code": STREET_FIELDS["gemeente_code"],
     "buurt": STREET_FIELDS["buurt"],
     "wijk": STREET_FIELDS["wijk"],
-    "theme": ("text", "The theme in words (\"flowers, trees and plants\"). Where a gemeente publishes its own buurt themes (`buurt_themes.json` in its knowledge folder), its wording, in Dutch."),
+    "theme": ("text", "The theme in words (\"flowers, trees and plants\"). Where a gemeente publishes its own buurt themes (`buurt_themes.json` in its knowledge folder), its wording, translated into English."),
     "category": ("enum", "The theme's category: person, place or thing, `mixed` (several kinds; see `subthemes`) or `unclear`."),
     "subcategory": ("enum or null", "The theme's subcategory when it is a single kind."),
     "subthemes": ("list or absent", "For a `mixed` theme: `[{category, subcategory, share}]`, the shares of its parts (sum about 1)."),

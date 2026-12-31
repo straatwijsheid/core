@@ -66,7 +66,7 @@ The same, flat, for spreadsheets (`src/export_csv.py`); adds `wijk` and `evidenc
 | `gemeente_code` | text | The CBS gemeentecode (`GM0772`): the key of a gemeente everywhere. A street is identified by `(gemeente_code, street)`. |
 | `buurt` | text | The CBS buurt (neighbourhood) containing the middle (centroid) of the street's geometry. |
 | `wijk` | text | The CBS wijk (district) of the buurt. |
-| `theme` | text | The theme in words ("flowers, trees and plants"). Where a gemeente publishes its own buurt themes (`buurt_themes.json` in its knowledge folder), its wording, in Dutch. |
+| `theme` | text | The theme in words ("flowers, trees and plants"). Where a gemeente publishes its own buurt themes (`buurt_themes.json` in its knowledge folder), its wording, translated into English. |
 | `category` | enum | The theme's category: person, place or thing, `mixed` (several kinds; see `subthemes`) or `unclear`. |
 | `subcategory` | enum or null | The theme's subcategory when it is a single kind. |
 | `subthemes` | list or absent | For a `mixed` theme: `[{category, subcategory, share}]`, the shares of its parts (sum about 1). |
@@ -84,7 +84,7 @@ The themes, flat (`src/export_csv.py`); `subthemes` is not exported.
 | `gemeente_code` | text | The CBS gemeentecode (`GM0772`): the key of a gemeente everywhere. A street is identified by `(gemeente_code, street)`. |
 | `buurt` | text | The CBS buurt (neighbourhood) containing the middle (centroid) of the street's geometry. |
 | `wijk` | text | The CBS wijk (district) of the buurt. |
-| `theme` | text | The theme in words ("flowers, trees and plants"). Where a gemeente publishes its own buurt themes (`buurt_themes.json` in its knowledge folder), its wording, in Dutch. |
+| `theme` | text | The theme in words ("flowers, trees and plants"). Where a gemeente publishes its own buurt themes (`buurt_themes.json` in its knowledge folder), its wording, translated into English. |
 | `category` | enum | The theme's category: person, place or thing, `mixed` (several kinds; see `subthemes`) or `unclear`. |
 | `subcategory` | enum or null | The theme's subcategory when it is a single kind. |
 | `confidence` | number 0 to 1 | How strongly the buurt follows the theme. The reconcile step trusts a theme at 0.8 or more to override a weak match, and at 0.6 or more to fill in a missing one. |

@@ -49,7 +49,7 @@ def line(p: dict) -> str:
     def c(x):
         return (x["commit"] or "unversioned") + ("+modified" if x["dirty"] else "")
     osm = p["osm_snapshots"].get("osm_etymology_ways") or next(iter(p["osm_snapshots"].values()), "n/a")
-    return f"Data © OpenStreetMap contributors (ODbL), CBS/PDOK (CC-BY 4.0), Wikidata (CC0). Built {p['generated_at'][:10]} from code {c(p['code'])}, knowledge {c(p['knowledge'])}, OSM etymology snapshot {osm[:10]}."
+    return f"Data © OpenStreetMap contributors (ODbL), CBS/PDOK (CC-BY 4.0), Gemeente Rotterdam (CC-BY 4.0), Wikidata (CC0). Built {p['generated_at'][:10]} from code {c(p['code'])}, knowledge {c(p['knowledge'])}, OSM etymology snapshot {osm[:10]}."
 
 
 def write() -> dict:

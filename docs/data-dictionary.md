@@ -66,7 +66,7 @@ The same, flat, for spreadsheets (`src/export_csv.py`); adds `wijk` and `evidenc
 | `gemeente_code` | text | The CBS gemeentecode (`GM0772`): the key of a gemeente everywhere. A street is identified by `(gemeente_code, street)`. |
 | `buurt` | text | The CBS buurt (neighbourhood) containing the middle (centroid) of the street's geometry. |
 | `wijk` | text | The CBS wijk (district) of the buurt. |
-| `theme` | text | The theme in words ("flowers, trees and plants"). |
+| `theme` | text | The theme in words ("flowers, trees and plants"). Where a gemeente publishes its own buurt themes (`buurt_themes.json` in its knowledge folder), its wording, in Dutch. |
 | `category` | enum | The theme's category: person, place or thing, `mixed` (several kinds; see `subthemes`) or `unclear`. |
 | `subcategory` | enum or null | The theme's subcategory when it is a single kind. |
 | `subthemes` | list or absent | For a `mixed` theme: `[{category, subcategory, share}]`, the shares of its parts (sum about 1). |
@@ -84,7 +84,7 @@ The themes, flat (`src/export_csv.py`); `subthemes` is not exported.
 | `gemeente_code` | text | The CBS gemeentecode (`GM0772`): the key of a gemeente everywhere. A street is identified by `(gemeente_code, street)`. |
 | `buurt` | text | The CBS buurt (neighbourhood) containing the middle (centroid) of the street's geometry. |
 | `wijk` | text | The CBS wijk (district) of the buurt. |
-| `theme` | text | The theme in words ("flowers, trees and plants"). |
+| `theme` | text | The theme in words ("flowers, trees and plants"). Where a gemeente publishes its own buurt themes (`buurt_themes.json` in its knowledge folder), its wording, in Dutch. |
 | `category` | enum | The theme's category: person, place or thing, `mixed` (several kinds; see `subthemes`) or `unclear`. |
 | `subcategory` | enum or null | The theme's subcategory when it is a single kind. |
 | `confidence` | number 0 to 1 | How strongly the buurt follows the theme. The reconcile step trusts a theme at 0.8 or more to override a weak match, and at 0.6 or more to fill in a missing one. |
@@ -270,6 +270,7 @@ How a classification was reached, in `streets_final.json` and the override layer
 | `title_heuristic` | The name starts with a person title (Burgemeester, Pastoor...): a person, not identified (tier 3). |
 | `claude_knowledge` | A classification from general knowledge: the first-wave hand and language-model classifications, and the rules' own output, which `derived_by_rule` marks (tier 2 when it names a specific namesake, tier 3 or 4 for kinds). |
 | `web_search` | Individually researched with a web source (tier 1). |
+| `gemeente_data` | Taken from the gemeente's own published street name data, linked in `source_url` (tier 1); so far Rotterdam (CC-BY). |
 | `osm_etymology` | OpenStreetMap's `name:etymology:wikidata` (or the street's own Wikidata item) names the namesake (tier 1). |
 | `osm_place` | Named like a hamlet, neighbourhood, stream, lake or park within 1 km (OpenStreetMap): a local name; the feature shows the place exists, not that the street is named for it. For a hamlet this reading also replaces other readings of the name. |
 

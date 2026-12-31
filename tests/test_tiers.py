@@ -7,6 +7,7 @@ from tiers import evidence_tier as t
 CASES = [
     (dict(category="person", subcategory="scientist", source="wikidata", entity_label="Christiaan Huygens"), 1),
     (dict(category="person", subcategory="writer_poet", source="web_search", entity_label="Anna Blaman"), 1),
+    (dict(category="person", subcategory="writer_poet", source="gemeente_data", entity_label="Anna Blaman"), 1),
     (dict(category="person", subcategory="military", source="claude_knowledge", entity_label="Bernard Montgomery"), 2),
     (dict(category="person", subcategory="monarch_statesman", source="claude_knowledge", entity_label="Willem (House of Orange)",
           entity_description="... so only the kind of namesake is asserted"), 3),

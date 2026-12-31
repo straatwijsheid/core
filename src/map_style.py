@@ -94,6 +94,7 @@ SOURCE_LABELS = {
     "surname_unsupported": "Wikidata surname match rejected (no corroborating evidence)",
     "number_only": "the name is only a number",
     "web_search": "individually researched via web search",
+    "gemeente_data": "the gemeente's own published street name data",
     "osm_etymology": "OpenStreetMap name:etymology tag, resolved via Wikidata",
     "claude_knowledge": "individually researched from general knowledge (not web-verified)",
 }
@@ -103,4 +104,4 @@ RULE_BASIS = {"rule": "derived from the name by an automatic rule (not individua
 
 
 # reconcile only keeps a plausible person for title_heuristic rows
-TRUSTED_ENTITY_SOURCES = {"wikidata", "wikidata_unconfirmed", "wikidata_surname_only", "web_search", "osm_etymology", "claude_knowledge", "title_heuristic"}
+TRUSTED_ENTITY_SOURCES = {"wikidata", "wikidata_unconfirmed", "wikidata_surname_only", "web_search", "osm_etymology", "claude_knowledge", "title_heuristic", "gemeente_data"}

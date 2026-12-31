@@ -7,6 +7,7 @@ Pinkstraat -> "Pink" the singer, Pluvierlaan -> an unrelated person, etc.).
 """
 import config
 import gemeenten
+import themes as themes_mod
 import json
 import re
 from pathlib import Path
@@ -42,7 +43,7 @@ def assigns_a_kind(theme) -> bool:
 # as opposed to a rejected/weak guess or a generic theme inference
 TRUSTED_ENTITY_SOURCES = {
     "wikidata", "wikidata_unconfirmed", "wikidata_surname_only",
-    "web_search", "osm_etymology", "claude_knowledge",
+    "web_search", "osm_etymology", "claude_knowledge", "gemeente_data",
 }
 
 # a title/honorific prefix is a strong, cheap signal that a street is named
@@ -343,7 +344,7 @@ def compute_final(exclude=(), upto: str | None = None) -> list[dict]:
         context.setdefault(row["name"], []).append({"gemeente": row["gemeente"], "gemeente_code": row["gemeente_code"], "buurt": row["buurt"]})
     # the cache keeps lookups for gemeenten that were dropped from the map: don't emit unplaced rows for them
     wikidata_results = [r for r in wikidata_results if r["street"] in context]
-    themes = load_json(config.ENRICHED / "buurt_themes_full.json")["buurten"]
+    themes = themes_mod.with_codes(load_json(config.ENRICHED / "buurt_themes_full.json"))["buurten"]
     themes_by_buurt = {(gemeenten.code_of(t["gemeente"]) if "gemeente_code" not in t else t["gemeente_code"], t["buurt"]): t for t in themes}
 
     final = apply_manual_overrides(reconcile(wikidata_results, context, themes_by_buurt), exclude=exclude, upto=upto)

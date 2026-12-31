@@ -6,6 +6,7 @@
   data/search/          where each of those names is, one file per gemeente, read when a result is chosen
   assets/vendor/        MapLibre GL JS and PMTiles at pinned versions, with their licences (src/map_vendor/)
   assets/fonts/         the fonts the stylesheet asks for
+  data/stats/           the tier counts per gemeente the website's statistics pages are built from
   data/lookup/          the name lists the website's contribution form reads (unchanged contract)
   PROVENANCE.json
 
@@ -91,6 +92,7 @@ def build(feats: dict, bfeats: dict, registry: list[dict], render: dict, initial
     shutil.copytree(VENDOR, site / "assets" / "vendor")
     shutil.copytree(map_page.DESIGN / "fonts", site / "assets" / "fonts")
     shutil.copytree(config.OUTPUT / "data" / "lookup", site / "data" / "lookup")
+    shutil.copytree(config.OUTPUT / "data" / "stats", site / "data" / "stats")
     search = search_files(config.OUTPUT / "data", site / "data")
     prov = config.OUTPUT / "PROVENANCE.json"
     if prov.exists():

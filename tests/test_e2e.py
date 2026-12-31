@@ -42,7 +42,16 @@ def test_reconcile_reproduces_the_golden_classification_and_outputs_build():
         for x in listed:
             streets_of = {k[1] for k in got if k[0].lower() == x["id"]}
             assert set(json.loads((lookup / "streets" / f"{x['id']}.json").read_text())["streets"]) == streets_of, x["id"]
+        # the counts the website's statistics pages read: every street, at its tier, dated like the build
+        stats = json.loads((build / "output" / "data" / "stats" / "v1" / "gemeenten.json").read_text())
+        for x in stats["gemeenten"]:
+            tiers = [r["evidence_tier"] for k, r in got.items() if k[0].lower() == x["id"]]
+            assert [sum(c) for c in zip(*x["tiers"].values())] == [tiers.count(t) for t in range(1, 6)], x["id"]
+        assert len(stats["gemeenten"]) == 3
+        if env["MAP_RENDERER"] == "maplibre":
+            assert (build / "output" / "maplibre" / "data" / "stats" / "v1" / "gemeenten.json").exists()
         prov = json.loads((build / "output" / "PROVENANCE.json").read_text())
+        assert stats["generated_at"] == prov["generated_at"]
         assert {"generated_at", "code", "knowledge", "osm_snapshots"} <= prov.keys()
 
 

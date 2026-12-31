@@ -52,4 +52,22 @@ with tempfile.TemporaryDirectory() as d:
     assert raw.endswith("\n") and "Älberlaan" in raw and "\\u" not in raw         # readable names, not escapes
     assert json.loads(raw) == s
     assert not list(data.rglob("*.gz"))
+
+# the tier counts for the website's statistics pages (data/stats/v1/), also a contract with the website
+prov = {"generated_at": "2026-01-02T03:04:05Z", "code": {"commit": "a", "dirty": False}, "knowledge": {"commit": "b", "dirty": False},
+        "osm_snapshots": {}}
+rows = [("gm0772", "street", 1), ("gm0772", "street", 1), ("gm0772", "path", 5), ("gm0772", None, 3), ("gm0861", "planned", 2)]
+stats = map_data.stats_file(rows, entries, prov)
+assert stats["schema"] == 1 and stats["generated_at"] == prov["generated_at"] and "osm_snapshots" not in stats, stats
+by_id = {x["id"]: x for x in stats["gemeenten"]}
+assert [x["id"] for x in stats["gemeenten"]] == ["gm0001", "gm0772", "gm0856", "gm0861"]
+assert by_id["gm0772"]["tiers"] == {"street": [2, 0, 1, 0, 0], "path": [0, 0, 0, 0, 1], "planned": [0] * 5}, by_id["gm0772"]
+assert by_id["gm0861"]["tiers"]["planned"] == [0, 1, 0, 0, 0] and by_id["gm0772"]["province"] == "Noord-Brabant"
+assert by_id["gm0856"]["tiers"] == {w: [0] * 5 for w in ("street", "path", "planned")}      # no streets is zeros, not a missing entry
+for bad in (("gm0772", "canal", 1), ("gm0772", "street", 6)):                              # a street is never silently left out
+    try:
+        map_data.stats_file([bad], entries, prov)
+    except ValueError:
+        continue
+    raise AssertionError(f"counted {bad}")
 print("ok")

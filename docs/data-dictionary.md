@@ -352,5 +352,5 @@ Layers are applied in this order; a later one wins on the same street. `legacy_h
 | `theme_labels.json` | Plain-language names of street kinds, used to word derived buurt themes. |
 | `osm_entity_kinds.json` | Reviewed `[category, subcategory, description]` for Wikidata items that OpenStreetMap etymology tags point to. |
 | `osm_suggestions.json` | Streets whose OpenStreetMap ways lack the etymology tag but whose namesake we are confident of (the basis for tags worth adding in OSM). |
-| `gemeenten.json` | Acquisition exceptions: `aliases` (PDOK name differs), `merged` (area of a merged gemeente: `pdok`, `buurt_prefix`), `early_place_polygon` (a note). |
+| `gemeenten.json` | Acquisition exceptions: `aliases` (PDOK name differs, or a list of areas merged since the boundary data), `merged` (a former gemeente shown on its own: `pdok`, `buurt_prefix`), `early_place_polygon` (a note). |
 | `gemeenten_index.json` | The gemeente registry: CBS code to `{name, province, historic?}`. |

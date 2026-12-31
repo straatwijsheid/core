@@ -11,7 +11,7 @@ Structural limits of the data and method: things that stay true until the design
 - **Way class is a coarse label.** Streets are split into street, path (footway, cycleway, track...) and under construction by the *most street-like* OpenStreetMap type among the street's ways. A street with mixed ways is placed by that rule; service roads and parking aisles count as
   streets; the path and construction layers on the map follow from it. Mapping choices in OSM (a street tagged as a service road, a footway named like a street) therefore show up here.
 - **Shared names across a border.** The CBS outline of Baarle-Nassau contains the Belgian Baarle-Hertog enclaves. Only ways inside the Dutch area are fetched, but a name shared with Baarle-Hertog (Molenstraat, Kapelstraat...) may carry segments of the Belgian street in its merged geometry.
-- **Merged and renamed gemeenten** need an entry in `gemeenten.json` to be fetched (a buurt prefix picks the right area out of the current gemeente). Gemeenten that no longer exist keep their historic CBS code in the registry. The map and the form show them with their successor, as in "Veghel (Meierijstad)"; the data keeps the former name.
+- **Merged gemeenten.** The map follows today's official gemeenten: when gemeenten merge they become one entry. A street name found in more than one of the former areas is then one entry with one answer and one neighbourhood, even where the streets are in different villages. A merger newer than the boundary data needs a `pdok` list in `gemeenten.json`.
 
 ## What a classification claims
 

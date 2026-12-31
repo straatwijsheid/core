@@ -69,7 +69,14 @@ def _gemeente_filter(gemeente: str) -> str:
     )
 
 
-def fetch_buurten(gemeente: str, pdok_name: str, prefix: str | None = None) -> gpd.GeoDataFrame:
+def fetch_buurten(gemeente: str, pdok_name: str | list[str], prefix: str | None = None) -> gpd.GeoDataFrame:
+    """`pdok_name` is a list where the boundary data predates a merger: today's gemeente is then those areas together."""
+    if isinstance(pdok_name, list):
+        import pandas as pd
+        parts = [fetch_buurten(gemeente, n, prefix) for n in pdok_name]
+        out = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), crs=parts[0].crs)
+        out.attrs["cbs_codes"] = sorted({c for p in parts for c in p.attrs["cbs_codes"]})
+        return out
     print("Fetching buurt (neighborhood) boundaries from PDOK/CBS")
     resp = requests.get(
         PDOK_WFS_URL,

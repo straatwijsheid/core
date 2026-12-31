@@ -22,7 +22,7 @@ The map is made of vector tiles in one PMTiles file that the page reads in range
 gh release download PREVIOUS_TAG --pattern KPIS.json.gz --output build/previous-KPIS.json.gz --clobber
 .venv/bin/python src/kpis.py --compare build/previous-KPIS.json.gz --examples 5   # read this before releasing
 .venv/bin/python src/audit.py score --list               # accuracy on the hand-checked sample, and judged answers that changed
-gh release create v0.1 build/dist/straatwijsheid-map.zip build/output/KPIS.json.gz --title "v0.1" --notes "..."     # or: gh release upload TAG ... --clobber
+gh release create v0.1 build/dist/straatwijsheid-map.zip build/output/KPIS.json.gz build/output/data/stats/v1/gemeenten.json --title "v0.1" --notes "..."     # or: gh release upload TAG ... --clobber
 gh workflow run "publish map" -f tag=v0.1               # empty tag: the latest release
 .venv/bin/python src/review_sheet.py --export build/dist/review-inputs.json.gz   # what the review sheets are made from
 gh release upload v0.1 build/dist/review-inputs.json.gz  # then run "regenerate sheets" in the knowledge repository (Actions) for the new sheets
@@ -76,7 +76,7 @@ The old Leaflet map is in the releases up to `v0.25`. To put it back: `gh workfl
 
 ## What is in the package
 
-`index.html` (the map), `tiles/map.pmtiles` (every street and buurt, in vector tiles), `data/search.json` and `data/search/` (the names, and where each is, for the search box), `data/lookup/v1/` (the plain `.json` name lists the website's contribution form reads, see [map.md](map.md)), `assets/` (MapLibre and PMTiles with their licences, the Overpass fonts), `PROVENANCE.json`, `.nojekyll`. Not the CSVs or the reports: they are separate downloads.
+`index.html` (the map), `tiles/map.pmtiles` (every street and buurt, in vector tiles), `data/search.json` and `data/search/` (the names, and where each is, for the search box), `data/stats/v1/gemeenten.json` (tier counts per gemeente for the website's statistics pages), `data/lookup/v1/` (the plain `.json` name lists the website's contribution form reads, see [map.md](map.md)), `assets/` (MapLibre and PMTiles with their licences, the Overpass fonts), `PROVENANCE.json`, `.nojekyll`. Not the CSVs or the reports: they are separate downloads.
 
 ## Before the map is public
 

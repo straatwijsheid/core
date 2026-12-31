@@ -178,6 +178,40 @@ def write_lookup(data_dir, entries, names_by_gemeente) -> None:
         path.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+STATS_SCHEMA = 1                       # the shape of data/stats/v1/: the same rule as the lookup lists, v1 only ever gains fields
+WAY_CLASSES = ("street", "path", "planned")
+
+
+def stats_file(rows, entries: list[dict], provenance: dict) -> dict:
+    """The counts the website's statistics pages read, as the payload of data/stats/v1/gemeenten.json.
+
+    `rows`: one (gemeente id, way class, evidence tier) per street. `entries`: as for `lookup_files`. Per gemeente and way class, the number of
+    streets at each tier, 1 to 5. Counts, not shares: the website adds them up per province and for the country, and counts from different
+    dates can be added up when gemeenten merge.
+    """
+    counts = {e["id"]: {w: [0] * 5 for w in WAY_CLASSES} for e in entries}
+    for gid, way, tier in rows:
+        way = way if isinstance(way, str) and way else "street"       # as in reconcile.py
+        if way not in WAY_CLASSES or tier not in (1, 2, 3, 4, 5):
+            raise ValueError(f"cannot count a street of {gid}: way class {way!r}, tier {tier!r}")
+        counts[gid][way][tier - 1] += 1
+    return {"schema": STATS_SCHEMA, **{k: provenance[k] for k in ("generated_at", "code", "knowledge")},
+            "gemeenten": [{"id": e["id"], "name": e["name"], "province": e["province"], "tiers": counts[e["id"]]}
+                          for e in sorted(entries, key=lambda e: (*_order(e["name"]), e["id"]))]}
+
+
+def write_stats(data_dir, streets, provenance: dict) -> None:
+    """Writes data/stats/v1/gemeenten.json from the map's streets (as `load` returns them), so the counts are those of the map beside it.
+    `provenance` dates the file: it says which build the counts describe."""
+    ids = streets["gemeente_code"].str.lower()
+    entries = [{"id": g.lower(), "name": gemeenten.label_of(g), "province": gemeenten.province_of(g)} for g in streets["gemeente_code"].unique()]
+    way = streets["way_class"] if "way_class" in streets else [None] * len(streets)
+    payload = stats_file(zip(ids, way, (int(t) for t in streets["evidence_tier"])), entries, provenance)
+    path = data_dir / "stats" / "v1" / "gemeenten.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def write_data(streets, buurten, gemeente_codes, bfeats, feats, sheets) -> list[dict]:
     """Writes data/*.js(.gz) and data/lookup/, and returns the registry: one entry per gemeente for the page's panel."""
     # one script per gemeente, loaded on demand (a <script> rather than fetch() so the map

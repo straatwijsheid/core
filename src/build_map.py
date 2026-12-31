@@ -10,7 +10,7 @@ import folium
 
 import config
 import gemeenten
-from map_data import build_features, load, write_data
+from map_data import build_features, load, write_data, write_stats
 from map_page import (DESIGN, MAP_DESCRIPTION, REVIEW_URL, SHEET_BASE, TAGLINE, UNRESOLVED_TEXT, footer, gemeente_panel, legend,
                       icon_head, seo_head, style)
 # re-exported: analyze.py, dictionary.py and the tests read these from here
@@ -48,7 +48,9 @@ def main():
     m.get_root().html.add_child(folium.Element(gemeente_panel(registry, m.get_name(), render, initial)))
     m.get_root().html.add_child(folium.Element(legend()))
     import provenance
-    prov_line = provenance.line(provenance.write())
+    prov = provenance.write()
+    prov_line = provenance.line(prov)
+    write_stats(config.OUTPUT / "data", streets, prov)     # the counts behind the website's statistics pages
     m.get_root().html.add_child(folium.Element(footer(prov_line)))
 
     out_path = config.OUTPUT / "streets_map.html"

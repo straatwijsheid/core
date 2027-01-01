@@ -24,18 +24,17 @@ def entries() -> list:
     return [{**e, "entity_description": localized.load(e.get("entity_description")), "reason": localized.load(e["reason"])} for e in rows]
 
 
+def override_for(e: dict, osm_record: dict | None = None) -> Override:
+    """The layer entry a correction becomes (`e` with its texts loaded). The pull-request check uses it too (ingest_answers.py)."""
+    label, desc, source, url = e.get("entity_label"), e.get("entity_description"), e.get("source", "claude_knowledge"), e.get("source_url")
+    if e.get("from_osm") and osm_record:
+        item = next((i for i in osm_record["items"] if i.get("label")), None)
+        if item:
+            label, desc, source, url = item["label"], item.get("description"), "osm_etymology", f"https://www.wikidata.org/wiki/{item['qid']}"
+    return Override(e.get("gemeente_code"), e["street"], e["category"], e.get("subcategory"), label, desc, e.get("confidence", 0.5),
+                    source=source, source_url=url, notes=localized.prefixed(overrides.CORRECTION_NOTE, e["reason"]), rule=RULE)
+
+
 def apply(ctx: Context, osm_records: list | None = None) -> list[Override]:
     osm = {(r["gemeente_code"], r["street"]): r for r in (osm_records or [])}
-    out = []
-    for e in entries():
-        key = (e["gemeente_code"], e["street"])
-        if key not in ctx.rows:
-            continue
-        label, desc, source, url = e.get("entity_label"), e.get("entity_description"), e.get("source", "claude_knowledge"), e.get("source_url")
-        if e.get("from_osm") and key in osm:
-            item = next((i for i in osm[key]["items"] if i.get("label")), None)
-            if item:
-                label, desc, source, url = item["label"], item.get("description"), "osm_etymology", f"https://www.wikidata.org/wiki/{item['qid']}"
-        out.append(Override(e["gemeente_code"], e["street"], e["category"], e.get("subcategory"), label, desc, e.get("confidence", 0.5),
-                            source=source, source_url=url, notes=localized.prefixed(overrides.CORRECTION_NOTE, e["reason"]), rule=RULE))
-    return out
+    return [override_for(e, osm.get((e["gemeente_code"], e["street"]))) for e in entries() if (e["gemeente_code"], e["street"]) in ctx.rows]

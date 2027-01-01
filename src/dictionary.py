@@ -112,7 +112,7 @@ TEXT_BY_LANGUAGE = (
     "\n\nA namesake's `entity_label` is its identity and stays English. The map shows its Dutch or Frisian name, where it differs, from the knowledge "
     "repository's `global/namesake_names.json`: `{\"thing\": {\"Birch\": {\"nl\": \"Berk\"}}}`, by category and English name."
     "\n\nThe map build also adds Dutch that is stored on no record (`src/dutch.py`): plant and animal descriptions, descriptions many namesakes share, "
-    "Wikidata's description from `global/description_translations.json`, and buurt themes composed from the streets. `streets_final.json` and the CSV "
+    "the description from `global/description_translations.json`, buurt themes composed from the streets, and hand-written themes from `global/theme_translations.json`. `streets_final.json` and the CSV "
     "files do not have these."
 )
 
@@ -226,7 +226,8 @@ KNOWLEDGE_FILES = {
     "wrong_namesakes.json": "Street name without its road word to the automatically matched labels that are wrong (`wrong`), the reviewed answer (`category`, `subcategory`, `label`, `description`; none: a person who is not identified) and why.",
     "namesake_names.json": "Namesakes' names in Dutch and Frisian, where they differ from the English `entity_label`: category to English name to `{\"nl\": ..., \"fy\": ...}`. The map shows them; the English name stays the namesake's identity.",
     "rules_status.json": "`disabled`: rule to a dated reason; a disabled rule is left out of runs that name no rule.",
-    "description_translations.json": "Dutch and Frisian for namesake descriptions: namesake to English description to `{\"nl\": ..., \"wikidata\": QID}`. Fetched from Wikidata (CC0) by `src/wikidata_dutch.py`; the map shows them where a street has no Dutch of its own.",
+    "description_translations.json": "Dutch and Frisian for namesake descriptions: namesake to English description to `{\"nl\": ..., \"wikidata\": QID}`. Entries with `wikidata` were fetched from Wikidata (CC0) by `src/wikidata_dutch.py`; the others are our own translations. The map shows them where a street has no Dutch of its own.",
+    "theme_translations.json": "Dutch and Frisian for hand-written buurt themes: English theme to `{\"nl\": ...}`. The map shows them; derived themes are composed in Dutch by `src/dutch.py`.",
     "theme_labels.json": "Plain-language names of street kinds, used to word derived buurt themes.",
     "osm_entity_kinds.json": "Reviewed `[category, subcategory, description]` for Wikidata items that OpenStreetMap etymology tags point to.",
     "osm_suggestions.json": "Streets whose OpenStreetMap ways lack the etymology tag but whose namesake we are confident of (the basis for tags worth adding in OSM).",
@@ -337,7 +338,7 @@ def verify_themes(themes: list[dict]) -> list[str]:
     return problems
 
 
-OPTIONAL_KNOWLEDGE_FILES = {"namesake_names.json", "description_translations.json"}    # display only: without them the map shows English
+OPTIONAL_KNOWLEDGE_FILES = {"namesake_names.json", "description_translations.json", "theme_translations.json"}    # display only: without them the map shows English
 
 
 def verify_code() -> list[str]:

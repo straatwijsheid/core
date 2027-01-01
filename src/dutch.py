@@ -3,8 +3,10 @@
 A description or buurt theme that already has its own Dutch keeps it. Otherwise, in this order:
   1. plant and animal descriptions (rules/species.py);
   2. PHRASES: a description shared by many namesakes;
-  3. Wikidata's own Dutch description of the namesake (knowledge/global/description_translations.json, fetched by wikidata_dutch.py).
-A buurt theme composed from its streets (themes.compose) is composed again in Dutch.
+  3. knowledge/global/description_translations.json: Wikidata's own Dutch description of the namesake (fetched by wikidata_dutch.py) or our
+     translation.
+A buurt theme composed from its streets (themes.compose) is composed again in Dutch. A hand-written one has its Dutch in
+knowledge/global/theme_translations.json.
 
 Applied when the map is built (map_data.load), so the map and the statistics counts agree. Dutch is looked up by the exact English text:
 when the English changes, the text drops back to English instead of showing a stale translation."""
@@ -97,6 +99,11 @@ def fetched() -> dict:
     return knowledge.read_json(knowledge.global_dir() / "description_translations.json", {})
 
 
+def written() -> dict:
+    """{English hand-written buurt theme: {"nl": ...}}"""
+    return knowledge.read_json(knowledge.global_dir() / "theme_translations.json", {})
+
+
 def description(english: str, entity: str | None, shown_name: str | None, found: dict) -> str | None:
     return species.dutch_description(english, shown_name) or PHRASES.get(english) or found.get(entity or "", {}).get(english, {}).get("nl")
 
@@ -120,7 +127,7 @@ def theme(record: dict, labels: dict) -> str | None:
     return text[0].upper() + text[1:] if stored[0].isupper() else text
 
 
-def fill(streets, themed: dict, names: dict, found: dict, labels: dict) -> None:
+def fill(streets, themed: dict, names: dict, found: dict, labels: dict, themes_written: dict | None = None) -> None:
     """Adds the missing Dutch to the map's streets (`entity_description_nl`) and buurt themes (`theme`, as localized.Text)."""
     column = []
     for have, english, entity, category in zip(streets["entity_description_nl"], streets["entity_description"],
@@ -133,5 +140,5 @@ def fill(streets, themed: dict, names: dict, found: dict, labels: dict) -> None:
     streets["entity_description_nl"] = column
     for record in themed.values():
         have = localized.translations(record["theme"])
-        if not have.get("nl") and (nl := theme(record, labels)):
+        if not have.get("nl") and (nl := (themes_written or {}).get(str(record["theme"]), {}).get("nl") or theme(record, labels)):
             record["theme"] = localized.Text(record["theme"], {**have, "nl": nl})

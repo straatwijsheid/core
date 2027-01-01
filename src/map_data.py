@@ -50,7 +50,7 @@ def load():
         streets[field] = [final.get(k, {}).get(field, default) for k in keys]
 
     streets["analyzed"] = [k in final for k in keys]
-    dutch.fill(streets, themes, namesake_names(), dutch.fetched(), themes_mod.LABELS)
+    dutch.fill(streets, themes, namesake_names(), dutch.fetched(), themes_mod.LABELS, dutch.written())
     streets["evidence_tier"] = [int(t) if t == t and t is not None else evidence_tier(final[k]) if k in final else 5
                                 for t, k in zip(streets["evidence_tier"], keys)]
     gemeente_codes = sorted(streets["gemeente_code"].unique(), key=lambda c: (gemeenten.name_of(c), c))   # in name order, as before

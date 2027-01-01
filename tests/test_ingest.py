@@ -103,6 +103,13 @@ def test_fetched_descriptions_checked():
     assert I.check_descriptions("{nope")
 
 
+def test_theme_translations_checked():
+    assert I.check_theme_translations(json.dumps({"Composers": {"nl": "Componisten"}})) == []
+    for bad in ({"x": {}}, {"x": {"nl": ""}}, {"x": {"de": "y"}}, {"x": "y"}, []):
+        assert I.check_theme_translations(json.dumps(bad)), bad
+    assert I.check_theme_translations("{nope")
+
+
 def test_the_layer_must_match_the_corrections():
     entry = {"gemeente": "G", "street": "S", "category": "person", "subcategory": "writer_poet", "entity_label": "X",
              "entity_description": {"en": "poet", "nl": "dichter"}, "confidence": 0.9, "reason": {"en": "r", "nl": "reden"}}

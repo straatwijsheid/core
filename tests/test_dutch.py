@@ -35,6 +35,11 @@ dutch.fill(streets, themed, {}, {}, labels)
 assert streets["entity_description_nl"] == ["eigen tekst", "Componist", None]
 assert [t["theme"].other["nl"] for t in themed.values()] == ["Vooral componisten", "Eigen"]
 
+themed = {1: {**one, "theme": "Composers of the Golden Age"}}
+dutch.fill({"entity_description_nl": [], "entity_description": [], "entity_label": [], "category": []}, themed, {}, {}, labels,
+           {"Composers of the Golden Age": {"nl": "Componisten uit de Gouden Eeuw"}})
+assert themed[1]["theme"].other["nl"] == "Componisten uit de Gouden Eeuw"
+
 item = {"id": "Q2", "en": "German composer", "nl": "Duits componist"}
 assert wikidata_dutch.choose("German composer", [item, {**item, "id": "Q1"}]) == ("Duits componist", "Q1")
 assert wikidata_dutch.choose("German composer", [item, {**item, "nl": "anders"}]) is None

@@ -1,7 +1,6 @@
-"""The map's data: loads the classified streets and buurten, turns them into GeoJSON features and writes the files the page loads
-(one script per gemeente, the buurt polygons and the search index, each also pre-gzipped) and the small name lists the website's
-contribution form reads (data/lookup/, see `write_lookup`)."""
-import gzip
+"""The map's data: loads the classified streets and buurten, turns them into GeoJSON features and a search index for the page (map_gl.py),
+and writes the small name lists the website's contribution form reads (data/lookup/, see `write_lookup`) and the counts behind its
+statistics pages (data/stats/, see `write_stats`)."""
 import json
 import re
 import shutil
@@ -226,42 +225,24 @@ def write_stats(data_dir, streets, provenance: dict) -> None:
     path.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def write_data(streets, buurten, gemeente_codes, bfeats, feats, sheets) -> list[dict]:
-    """Writes data/*.js(.gz) and data/lookup/, and returns the registry: one entry per gemeente for the page's panel."""
-    # one script per gemeente, loaded on demand (a <script> rather than fetch() so the map
-    # still works when streets_map.html is opened straight from disk)
+def write_data(streets, buurten, gemeente_codes, sheets) -> tuple[list[dict], dict]:
+    """Writes data/lookup/, and returns the registry (one entry per gemeente for the page's panel) and the search index."""
     data_dir = config.OUTPUT / "data"
-    data_dir.mkdir(exist_ok=True)
-    for old in list(data_dir.glob("*.js")) + list(data_dir.glob("*.js.gz")):
-        old.unlink()
-
-    def write_js(path, text):
-        path.write_text(text)
-        path.with_name(path.name + ".gz").write_bytes(gzip.compress(text.encode("utf-8"), 9, mtime=0))
-
+    data_dir.mkdir(parents=True, exist_ok=True)
     registry, lookup_entries = [], []
     for g in gemeente_codes:
-        gid = g.lower()                                  # the map's id for a gemeente, and its data file name: data/gm0772.js
-        payload = {"type": "FeatureCollection", "features": feats[g]}
-        write_js(data_dir / f"{gid}.js",
-            f"(window.GM_DATA=window.GM_DATA||{{}})[{json.dumps(gid)}]="
-            + json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + ";\n")
+        gid = g.lower()                                  # the map's id for a gemeente
         gs = streets[streets["gemeente_code"] == g]
         lookup_entries.append({"id": gid, "name": gemeenten.label_of(g), "province": gemeenten.province_of(g),
                                **({"historic": True} if gemeenten.index()[g].get("historic") else {})})
         minx, miny, maxx, maxy = gs.total_bounds
         registry.append({"id": gid, "name": gemeenten.label_of(g), "streets": len(gs), "bounds": [[miny, minx], [maxy, maxx]],
                          **({"rv": str(review_sheet.sheet_path(g).relative_to(config.KNOWLEDGE))} if g in sheets else {})})
-    allb = [f for g in gemeente_codes for f in bfeats[g]]
-    write_js(data_dir / "buurten.js",
-        "window.GM_BUURTEN=" + json.dumps({"type": "FeatureCollection", "features": allb},
-                                          separators=(",", ":"), ensure_ascii=False) + ";\n")
     # search index: [name, gemeente id, south, west, north, east(, way class)]; coordinates to ~10 m
     def bbox(geom):
         minx, miny, maxx, maxy = geom.bounds
         return [round(miny, 4), round(minx, 4), round(maxy, 4), round(maxx, 4)]
     search = {"s": [[r["name"], r["gemeente_code"].lower(), *bbox(r["geometry"]), W.get(r.get("way_class"), "")] for _, r in streets.iterrows()],
               "b": [[r["name"], r["gemeente_code"].lower(), *bbox(r["geometry"])] for _, r in buurten.iterrows()]}
-    write_js(data_dir / "search.js", "window.GM_SEARCH=" + json.dumps(search, separators=(",", ":"), ensure_ascii=False) + ";\n")
     write_lookup(data_dir, lookup_entries, {g.lower(): list(names) for g, names in streets.groupby("gemeente_code")["name"]})
-    return registry
+    return registry, search

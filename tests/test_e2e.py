@@ -19,12 +19,33 @@ def run(script, env):
     assert r.returncode == 0, f"{script} failed:\n{r.stdout[-800:]}\n{r.stderr[-1500:]}"
 
 
+# build_map.py whole; where tippecanoe or pmtiles is missing (CI), only the tile archive is a stand-in
+NO_TILE_TOOLS = """
+import sys
+sys.path.insert(0, "src")
+import tiles
+def build(feats, bfeats, palette, to_dir):
+    to_dir.mkdir(parents=True)
+    (to_dir / tiles.ARCHIVE).write_bytes(b"not a real archive")
+    return to_dir / tiles.ARCHIVE
+tiles.require_tools, tiles.build = (lambda: None), build
+import build_map
+build_map.main()
+"""
+
+
+def build_map(env):
+    if shutil.which("tippecanoe") and shutil.which("pmtiles"):
+        return run("build_map.py", env)
+    r = subprocess.run([sys.executable, "-c", NO_TILE_TOOLS], cwd=ROOT, env=env, capture_output=True, text=True)
+    assert r.returncode == 0, f"build_map.py failed:\n{r.stdout[-800:]}\n{r.stderr[-1500:]}"
+
+
 def test_reconcile_reproduces_the_golden_classification_and_outputs_build():
     with tempfile.TemporaryDirectory() as d:
         build = Path(d) / "build"
         shutil.copytree(FIX / "build", build)
-        env = {**os.environ, "STREETS_BUILD_DIR": str(build), "STREETS_KNOWLEDGE_DIR": str(FIX / "knowledge"), "WIKIDATA_CONTACT": "",
-               "MAP_RENDERER": "maplibre" if shutil.which("tippecanoe") and shutil.which("pmtiles") else "leaflet"}
+        env = {**os.environ, "STREETS_BUILD_DIR": str(build), "STREETS_KNOWLEDGE_DIR": str(FIX / "knowledge"), "WIKIDATA_CONTACT": ""}
         run("reconcile.py", env)
         got = {(r["gemeente_code"], r["street"]): r for r in json.loads((build / "enriched" / "streets_final.json").read_text())}
         expected = json.loads((FIX / "expected_final.json").read_text())
@@ -32,9 +53,10 @@ def test_reconcile_reproduces_the_golden_classification_and_outputs_build():
         bad = [(e["gemeente"], e["street"], {k: (e[k], got[(e["gemeente_code"], e["street"])].get(k)) for k in e if e[k] != got[(e["gemeente_code"], e["street"])].get(k)})
                for e in expected if any(e[k] != got[(e["gemeente_code"], e["street"])].get(k) for k in e)]
         assert not bad, f"{len(bad)} streets differ from the golden file, e.g. {bad[:3]}"
-        for script in ("analyze.py", "export_csv.py", "build_map.py"):
+        for script in ("analyze.py", "export_csv.py"):
             run(script, env)
-        assert (build / "output" / "streets_classified.csv").exists() and (build / "output" / "streets_map.html").exists()
+        build_map(env)
+        assert (build / "output" / "streets_classified.csv").exists() and (build / "output" / "maplibre" / "index.html").exists()
         # the lists the website's contribution form reads: every gemeente, and each one's streets
         lookup = build / "output" / "data" / "lookup" / "v1"
         listed = json.loads((lookup / "gemeenten.json").read_text())["gemeenten"]
@@ -48,8 +70,7 @@ def test_reconcile_reproduces_the_golden_classification_and_outputs_build():
             tiers = [r["evidence_tier"] for k, r in got.items() if k[0].lower() == x["id"]]
             assert [sum(c) for c in zip(*x["tiers"].values())] == [tiers.count(t) for t in range(1, 6)], x["id"]
         assert len(stats["gemeenten"]) == 3
-        if env["MAP_RENDERER"] == "maplibre":
-            assert (build / "output" / "maplibre" / "data" / "stats" / "v1" / "gemeenten.json").exists()
+        assert (build / "output" / "maplibre" / "data" / "stats" / "v1" / "gemeenten.json").exists()
         prov = json.loads((build / "output" / "PROVENANCE.json").read_text())
         assert stats["generated_at"] == prov["generated_at"]
         assert {"generated_at", "code", "knowledge", "osm_snapshots"} <= prov.keys()

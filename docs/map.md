@@ -1,6 +1,6 @@
 # Map guide
 
-`src/build_map.py` (with `map_data.py` for the data it writes, `map_page.py` and `map_templates/` for the page's markup, style and script, `map_gl.py` and `tiles.py` for the page and its tiles, and `map_style.py` for colours and wording) builds the map from the classified streets into `output/maplibre/`. It is a static site: no server code, just files. The streets and buurten are vector tiles in one PMTiles file, drawn by MapLibre GL JS.
+`src/build_map.py` (with `map_data.py` for the features and data files, `map_gl.py` and `tiles.py` for the page and its tiles, `map_page.py` and `map_templates/` for the page's markup, style and script, and `map_style.py` for colours and wording) builds the map from the classified streets into `output/maplibre/`. It is a static site: no server code, just files. The streets and buurten are vector tiles in one PMTiles file, drawn by MapLibre GL JS.
 Look at it locally with `python src/serve.py` and open `http://127.0.0.1:8772/`. The page reads the tile file with range requests, so it needs a web server that answers them (that one, or GitHub Pages) and cannot be opened from disk; Python's `http.server` does not do range requests. Building it needs `tippecanoe` and `pmtiles` (`brew install tippecanoe pmtiles`).
 
 **Browsers.** The map needs WebGL2, which every current browser has; on one without it (or with it switched off) the page says so instead of showing an empty map. Tried on Safari (macOS and iOS) and Edge (iOS).
@@ -72,7 +72,7 @@ The map is a few files, and a visitor loads only what they look at:
 
 The tile file's address carries its content hash (`map.pmtiles?v=...`), and so do the search files, so a page that is still open after a new deploy still finds the file it was built with. The file is read with `cache: "no-store"` and its size is checked against the build's, because GitHub Pages can answer a range request with the whole file after a redeploy. A request that fails on the network is made once more.
 
-Every street is a tile feature with short property keys (`n` name, `k` colour index, `e` entity, `c` category, `s` subcategory, `f` confidence, `l` confidence label, `b` basis (the source, or `rule` for an answer a rule derived), `t` tier, `d` description, `u` source URL, `r` a reviewer's reason, `w` way class: `p` path, `c` under construction, `a` the anchor of the street in its gemeente's review sheet, set only when the sheet asks about it, `gm` the gemeente); they are set in `build_map.py`. Coordinates are rounded and lightly simplified by tippecanoe, which is invisible on the map. The zoom limits are set per feature in `tiles.py`: tippecanoe ignores a limit given on a layer, which until phase 5 of the port put every street in every tile down to zoom 0.
+Every street is a tile feature with short property keys (`n` name, `col` colour, `e` entity, `c` category, `s` subcategory, `f` confidence, `l` confidence label, `b` basis (the source, or `rule` for an answer a rule derived), `t` tier, `d` description, `u` source URL, `r` a reviewer's reason, `w` way class: `p` path, `c` under construction, `a` the anchor of the street in its gemeente's review sheet, set only when the sheet asks about it, `gm` the gemeente); they are set in `map_data.py` (`col` and `gm` in `tiles.py`). Coordinates are rounded and lightly simplified by tippecanoe, which is invisible on the map. The zoom limits are set per feature in `tiles.py`: tippecanoe ignores a limit given on a layer, which until phase 5 of the port put every street in every tile down to zoom 0.
 
 ## Name lists for the contribution form
 
@@ -108,8 +108,6 @@ Like the name lists, this is a contract with another repository: a v1 file only 
 
 It reads `raw/streets.geojson`, `raw/buurten.geojson`, `enriched/streets_final.json` and `enriched/buurt_themes_full.json`, and writes the site into `output/maplibre/` and `PROVENANCE.json` into `output/`. It rewrites `maplibre/` completely, so removed gemeenten do not leave stale files.
 `src/analyze.py` imports its colour grouping, so the clustering analysis and the map agree on the sub-groups. `tests/test_tiles.py` checks the page, the search files and, where tippecanoe and pmtiles are installed, the zoom limits in a real archive. [publishing.md](publishing.md) covers staging and publishing.
-
-The old Leaflet page (`output/streets_map.html` and `output/data/gm####.js`) is still written until it is removed (core#45); it is not part of the package. `map_renderer = "leaflet"` builds only it.
 
 ## Limits
 

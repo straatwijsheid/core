@@ -72,7 +72,9 @@ The tile archive keeps one file name and the page asks for it with its content h
 
 ## Rolling back
 
-The old Leaflet map is in the releases up to `v0.25`. To put it back: `gh workflow run "publish map" -f tag=v0.25 -f allow_older=true` (the check for an older map would refuse it otherwise). Its page loads Leaflet from a CDN and its data from `data/*.js`, all in that release's package. The Leaflet code stays in this repository (`map_renderer = "leaflet"`) for a settling period after the cutover and is then removed (core#45).
+A rollback is publishing an earlier release: `gh workflow run "publish map" -f tag=<tag> -f allow_older=true` (the check for an older map would refuse it otherwise). The workflow deploys that release's `straatwijsheid-map.zip` as it is and builds nothing, so it does not matter that the current code can no longer build an old map.
+
+Releases up to `v0.25` are the old Leaflet map, whose code has been removed (core#45). Their packages still deploy: the page loads Leaflet from a CDN and its data from `data/*.js` in the package. They also hold that release's data, and a release from before `data/lookup/` or `data/stats/` leaves the website's form and statistics pages without them (the form still accepts any name).
 
 ## What is in the package
 

@@ -72,7 +72,11 @@ Then:
 .venv/bin/python src/pipeline.py rebuild
 ```
 
-Commit `corrections.json` and the regenerated `overrides/corrections.json` together. Review-sheet answers (`REVIEW.md`) are the easier route for people who know a neighbourhood but not the tooling; see the knowledge repository.
+Commit `corrections.json` and the regenerated `overrides/corrections.json` together.
+
+**After a batch of corrections, run `.venv/bin/python src/rules/run.py --verify` before merging it** (about two and a half minutes; it needs the full build data). Some rules judge a street by the streets around it, so correcting one street can change what a rule says about another, and the knowledge repository's `check` does not run the rules. If verify fails, deal with each street it lists before merging; otherwise the next monthly OpenStreetMap update stops on it.
+
+Review-sheet answers (`REVIEW.md`) are the easier route for people who know a neighbourhood but not the tooling; see the knowledge repository.
 
 A maintainer (re)generates sheets with `.venv/bin/python src/review_sheet.py <gemeente> ...` (or `--all`; every gemeente has one); it writes `REVIEW.md` into the gemeente's directory in the knowledge repository. Contributors type free text in the "Your answer" column. Regenerating reads those answers back from the existing file and keeps them, and an answer for a street that is no longer asked about moves to a section at the end instead of being dropped; `--print` shows a sheet without writing it. A sheet is Dutch first with English beside it, and asks about: streets read as a person with no namesake, places Wikidata may have got wrong, surname-or-ordinary-word readings (the last two are proposals of rules that are switched off until reviewed), and streets whose kind rests on the buurt theme alone. Each street is asked about once. Turn answers into corrections as above, then regenerate.
 
@@ -86,6 +90,8 @@ Contributors follow [knowledge/REVIEWING.md](https://github.com/straatwijsheid/k
 .venv/bin/python src/rules/run.py --apply corrections && .venv/bin/python src/pipeline.py rebuild
 .venv/bin/python src/review_sheet.py Eindhoven              # settled answers leave the sheet
 ```
+
+Then run `--verify`, as after any batch of corrections (above).
 
 What an answer becomes (rules in `src/ingest_answers.py`):
 

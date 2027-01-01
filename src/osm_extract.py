@@ -16,8 +16,12 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import heapq
 import json
+import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 
 import config
@@ -92,50 +96,67 @@ def _way_boxes(path, ids: set) -> dict:
     return boxes
 
 
-def scan(path: str | Path):
+def scan(path: str | Path, kinds=("street", "etymology", "place"), shard: tuple[int, int] = (0, 1)):
     """Yield (kind, element) for every object of interest: kind is 'street', 'etymology' or 'place' (a way can be two of them).
-    Objects without any key we use are dropped inside osmium (C++), so Python only sees the few percent that matter."""
+    Objects without any key we use are dropped inside osmium (C++), so Python only sees the few percent that matter.
+    `kinds` limits what is yielded and `shard` = (k, n) takes only the ways whose id is k modulo n (write() shares the ways out that way).
+    Without places only ways are read: assembling areas costs a second read and is needed for places alone."""
     import osmium
     from osmium.geom import WKBFactory
     import shapely
 
     wkb = WKBFactory()
-    lines = _line_relations(path)
-    boxes = _way_boxes(path, {w for _, _, ws in lines.values() for w in ws})
-    for rid, (tags, kind, ways) in lines.items():
-        bs = [boxes[w] for w in ways if w in boxes]
-        if bs:                                         # Overpass's centre of a relation: the middle of the box around its members
-            yield "place", {"name": tags["name"], "kind": kind, "lat": round((min(b[0] for b in bs) + max(b[2] for b in bs)) / 2, 5),
-                            "lon": round((min(b[1] for b in bs) + max(b[3] for b in bs)) / 2, 5), "id": f"r{rid}"}
-    fp = (osmium.FileProcessor(str(path), osmium.osm.NODE | osmium.osm.WAY | osmium.osm.AREA).with_locations().with_areas()
-          .with_filter(osmium.filter.KeyFilter(*KEYS)))
+    k, n_shards = shard
+    want_street, want_etymology, want_place = ("street" in kinds), ("etymology" in kinds), ("place" in kinds)
+    places_only = want_place and not (want_street or want_etymology)
+    if want_place:
+        lines = _line_relations(path)
+        boxes = _way_boxes(path, {w for _, _, ws in lines.values() for w in ws})
+        for rid, (tags, kind, ways) in lines.items():
+            bs = [boxes[w] for w in ways if w in boxes]
+            if bs:                                         # Overpass's centre of a relation: the middle of the box around its members
+                yield "place", {"name": tags["name"], "kind": kind, "lat": round((min(b[0] for b in bs) + max(b[2] for b in bs)) / 2, 5),
+                                "lon": round((min(b[1] for b in bs) + max(b[3] for b in bs)) / 2, 5), "id": f"r{rid}"}
+        fp = (osmium.FileProcessor(str(path), osmium.osm.NODE | osmium.osm.WAY | osmium.osm.AREA).with_locations().with_areas()
+              .with_filter(osmium.filter.KeyFilter(*KEYS)))
+    else:                                                  # every street and etymology way has `highway` (is_street)
+        fp = (osmium.FileProcessor(str(path), osmium.osm.NODE | osmium.osm.WAY).with_locations()
+              .with_filter(osmium.filter.EntityFilter(osmium.osm.WAY)).with_filter(osmium.filter.KeyFilter("highway")))
     for o in fp:
         if o.is_area() and o.from_way():
             continue                                   # the way itself is handled as a way
+        if n_shards > 1 and o.id % n_shards != k:
+            continue
+        if places_only and not ("name" in o.tags and any(key in o.tags for key in PLACE_KEYS)):
+            continue        # millions of roads: rejected before their tags are copied (a tighter osmium filter would reorder the areas)
         tags = _tags(o)
         if not any(k in tags for k in KEYS):
             continue
         if o.is_node():
             kind = place_kind(tags)
-            if kind and o.location.valid():
+            if want_place and kind and o.location.valid():
                 yield "place", {"name": tags["name"], "kind": kind, "lat": round(o.location.lat, 5), "lon": round(o.location.lon, 5), "id": f"n{o.id}"}
             continue
         if o.is_way():
+            street = want_street and is_street(tags)
+            etymology = want_etymology and has_etymology(tags)
+            kind = place_kind(tags) if want_place else None
+            if not (street or etymology or kind):
+                continue
             pts = [(n.lat, n.lon) for n in o.nodes if n.location.valid()]
             if len(pts) < 2:
                 continue
-            if is_street(tags):
+            if street:
                 yield "street", {"type": "way", "id": o.id, "tags": {"highway": tags["highway"], "name": tags["name"]},
                                  "geometry": [{"lat": a, "lon": b} for a, b in pts]}
-            if has_etymology(tags):
+            if etymology:
                 yield "etymology", {"type": "way", "id": o.id, "timestamp": o.timestamp.strftime("%Y-%m-%dT%H:%M:%SZ"), "version": o.version,
                                     "changeset": o.changeset, "center": _bbox_center(pts), "tags": tags}
-            kind = place_kind(tags)
             if kind:
                 c = _bbox_center(pts)
                 yield "place", {"name": tags["name"], "kind": kind, "lat": round(c["lat"], 5), "lon": round(c["lon"], 5), "id": f"w{o.id}"}
             continue
-        kind = place_kind(tags)                         # a relation (multipolygon or boundary), seen as an area
+        kind = place_kind(tags) if want_place else None  # a relation (multipolygon or boundary), seen as an area
         if kind:
             try:
                 minx, miny, maxx, maxy = shapely.from_wkb(wkb.create_multipolygon(o)).bounds
@@ -215,20 +236,80 @@ def load_places(in_region: bool = True) -> list[dict]:
     return [p for p in places if reg.contains(Point(p["lon"], p["lat"]))]
 
 
-def write(path: str | Path, out: str | Path) -> dict:
+MAX_JOBS = 2           # way-reading processes (one more reads the places). Each reads the whole file and holds every node's location, and the places
+                       # process sets the pace: on a 10-core Mac 2 took 110 s and 7 GB in all, 4 took 120 s and 13 GB, one process 404 s
+GZIP_LEVEL = 6         # level 9 takes over three times as long for a file 3% smaller
+
+
+def default_jobs() -> int:
+    return max(1, min(MAX_JOBS, (os.cpu_count() or 2) - 1))
+
+
+def _line(el: dict) -> str:
+    return json.dumps(el, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
+def _scan_ways(path: str, part: str, shard: tuple[int, int]) -> list[dict]:
+    """Worker: one share of the ways. Streets go to `part` as `id<TAB>json` lines; the etymology ways are returned."""
+    etymology = []
+    with open(part, "w", encoding="utf-8") as f:
+        for kind, el in scan(path, ("street", "etymology"), shard):
+            if kind == "street":
+                f.write(f"{el['id']}\t{_line(el)}")
+            else:
+                etymology.append(el)
+    return etymology
+
+
+def _scan_places(path: str) -> list[dict]:
+    """Worker: the places, all in one process so that they keep the order of a single scan."""
+    return [el for _, el in scan(path, ("place",))]
+
+
+def _write_parallel(path: Path, out: Path, jobs: int) -> tuple[int, list, list]:
+    """(number of streets written, etymology ways, places). The way shares are merged by id, which is the order of a sorted extract
+    (Geofabrik's are), so the files hold what a single scan writes."""
+    parts = [out / f"streets.{k}.part" for k in range(jobs)]
+    try:
+        with ProcessPoolExecutor(jobs + 1, mp_context=get_context("spawn")) as pool:
+            places = pool.submit(_scan_places, str(path))
+            ways = [pool.submit(_scan_ways, str(path), str(p), (k, jobs)) for k, p in enumerate(parts)]
+            etymology = sorted((el for w in ways for el in w.result()), key=lambda el: el["id"])
+            places = places.result()
+        files = [p.open(encoding="utf-8") for p in parts]
+        try:
+            n = 0
+            with gzip.open(out / "streets.jsonl.gz", "wt", encoding="utf-8", compresslevel=GZIP_LEVEL) as streets:
+                for line in heapq.merge(*files, key=lambda line: int(line[:line.index("\t")])):
+                    streets.write(line[line.index("\t") + 1:])
+                    n += 1
+        finally:
+            for f in files:
+                f.close()
+    finally:
+        for p in parts:
+            p.unlink(missing_ok=True)
+    return n, etymology, places
+
+
+def write(path: str | Path, out: str | Path, jobs: int | None = None) -> dict:
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    counts = {"street": 0, "etymology": 0, "place": 0}
-    etymology, places = [], []
-    with gzip.open(out / "streets.jsonl.gz", "wt", encoding="utf-8") as streets:
-        for kind, el in scan(path):
-            counts[kind] += 1
-            if kind == "street":
-                streets.write(json.dumps(el, ensure_ascii=False, separators=(",", ":")) + "\n")
-            elif kind == "etymology":
-                etymology.append(el)
-            else:
-                places.append(el)
+    jobs = default_jobs() if jobs is None else jobs
+    if jobs > 1:
+        n_streets, etymology, places = _write_parallel(Path(path), out, jobs)
+    else:
+        n_streets, etymology, places = 0, [], []
+        with gzip.open(out / "streets.jsonl.gz", "wt", encoding="utf-8", compresslevel=GZIP_LEVEL) as streets:
+            for kind, el in scan(path):
+                if kind == "street":
+                    streets.write(_line(el))
+                    n_streets += 1
+                elif kind == "etymology":
+                    etymology.append(el)
+                else:
+                    places.append(el)
+    counts = {"street": n_streets, "etymology": len(etymology), "place": len(places)}
     (out / "etymology.json").write_text(json.dumps(etymology, ensure_ascii=False))
     (out / "places.json").write_text(json.dumps(places, ensure_ascii=False))
     (out / META).write_text(json.dumps({**meta(path), **{"ways": counts["street"], "etymology_ways": counts["etymology"], "places": counts["place"]}}, indent=1))
@@ -240,8 +321,9 @@ def main(argv=None):
     ap.add_argument("command", choices=["scan"])
     ap.add_argument("pbf")
     ap.add_argument("--out", default=str(config.RAW / "extract"))
+    ap.add_argument("--jobs", type=int, default=default_jobs(), help="processes reading the ways (default: %(default)s here; 1: everything in one process)")
     a = ap.parse_args(argv)
-    counts = write(a.pbf, a.out)
+    counts = write(a.pbf, a.out, a.jobs)
     print(f"{a.pbf}: {counts['street']:,} named highway ways, {counts['etymology']:,} with etymology tags, {counts['place']:,} places -> {config.rel(Path(a.out))}")
     return 0
 

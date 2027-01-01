@@ -36,7 +36,7 @@ for t in tests/test_*.py; do .venv/bin/python $t | tail -1; done
 CI runs the same on every push and pull request, against the knowledge repository's `main` and a small golden fixture (`tests/fixture`).
 If you change output on purpose, update the fixture's expected files in the same commit and say why.
 
-**A change to the map** (`src/map_templates/`, `map_gl.py`, `tiles.py`): `tests/test_tiles.py` checks the page, the search files and the tile zoom limits (the last needs tippecanoe and pmtiles, so CI skips it: run it locally). Then build and look: `.venv/bin/python src/build_map.py && .venv/bin/python src/serve.py`, and open `http://127.0.0.1:8772/`. The page has to be tried in a browser, on a phone size too, before a change is called done; a candidate can go to <https://maps-dev.straatwijsheid.nl> with `src/stage_map.py` ([publishing.md](docs/publishing.md)).
+**A change to the map** (`src/map_templates/`, `map_gl.py`, `tiles.py`): `tests/test_tiles.py` checks the page, the search files and the tile zoom limits (the last needs tippecanoe and pmtiles, so CI skips it and `test_e2e.py` there stands in for the tile file: run both locally). Then build and look: `.venv/bin/python src/build_map.py && .venv/bin/python src/serve.py`, and open `http://127.0.0.1:8772/`. The page has to be tried in a browser, on a phone size too, before a change is called done; a candidate can go to <https://maps-dev.straatwijsheid.nl> with `src/stage_map.py` ([publishing.md](docs/publishing.md)).
 
 ## Add a gemeente
 

@@ -1,5 +1,4 @@
-// What a street's tooltip and popup say, shared by both maps (panel.js for Leaflet, gl/map.js for MapLibre) so the wording cannot differ
-// while both exist. G: the gemeente registry; R: the render settings (tiers, basis, unresolved, sheetBase, formUrl). A feature is
+// What a street's tooltip and popup say (gl/map.js draws them). G: the gemeente registry; R: the render settings (tiers, basis, unresolved, sheetBase, formUrl). A feature is
 // {properties: {...}} with `g`, its gemeente id.
 function swPopup(G, R) {
       var esc = function (t) { return String(t).replace(/[&<>"']/g,

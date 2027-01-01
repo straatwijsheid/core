@@ -1,5 +1,5 @@
-// The MapLibre map's script (core#45). The card, the lists and the tap card are the Leaflet page's markup; the behaviour follows
-// panel.js. popup.js (inlined above) writes the tooltip and popup text of a street.
+// The map's script (core#45). The card, the lists and the tap card are panel.html; popup.js (inlined above) writes the tooltip and
+// popup text of a street.
 import * as maplibregl from "./assets/vendor/maplibre-gl.mjs";
 
 const R = JSON.parse(document.getElementById("sw-settings").textContent), G = R.gemeenten;
@@ -273,7 +273,7 @@ const asStreet = f => ({properties: {...f.properties, g: f.properties.gm}});    
 const tip = new maplibregl.Popup({closeButton: false, closeOnClick: false, focusAfterOpen: false, className: "street-tip", maxWidth: "340px", offset: 10});
 let popup = null;
 function closePopup() { if (popup) { popup.remove(); popup = null; } }
-// A popup opens upwards, as on the Leaflet page, and the map then moves just far enough to show all of it, clear of the card.
+// A popup opens upwards, and the map then moves just far enough to show all of it, clear of the card.
 // (Left to choose its own side, MapLibre keeps inside the map but not out from under the card.)
 function openPopup(at, html) {
   closePopup(); tip.remove();
@@ -434,7 +434,7 @@ async function go(x) {
   apply(false);
   if (narrow.matches) qbox.blur();                // puts the phone keyboard away
   const [left, top] = clearOfCard();
-  // one zoom level less than the Leaflet page's numbers: MapLibre counts tiles of twice the size
+  // MapLibre counts tiles of 512 px, so its zoom is one less than the usual web map's
   const camera = map.cameraForBounds(x.bounds, {padding: {left: left + 30, top: top + 30, right: 40, bottom: 60}, maxZoom: x.kind === "Street" ? 16 : 14});
   if (!camera) return;
   camera.zoom = Math.max(camera.zoom, STREET_ZOOM);   // never so far out that the streets are not drawn (a long street, a large gemeente)

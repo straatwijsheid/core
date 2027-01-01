@@ -1,8 +1,8 @@
-"""Vector tiles for the MapLibre map (core#45): the build's street and buurt features turned into one PMTiles archive.
+"""Vector tiles for the map (core#45): the build's street and buurt features turned into one PMTiles archive.
 
 Layers: `streets` (one feature per street, from STREET_ZOOM up) and `buurten` (polygons, from BUURT_ZOOM up). Every feature carries `gm`, its
-gemeente id, so the page shows a selection by filtering; an identified street carries its colour (`col`) instead of the Leaflet
-page's palette index (`k`); streets also have a numeric id. Needs tippecanoe and the pmtiles CLI (`brew install tippecanoe pmtiles`)."""
+gemeente id, so the page shows a selection by filtering; an identified street carries its colour (`col`) instead of its
+palette index (`k`); streets also have a numeric id. Needs tippecanoe and the pmtiles CLI (`brew install tippecanoe pmtiles`)."""
 from __future__ import annotations
 
 import hashlib
@@ -44,7 +44,7 @@ def write_layers(feats: dict, bfeats: dict, palette: list, out: Path) -> tuple[i
 def require_tools() -> None:
     missing = [t for t in ("tippecanoe", "pmtiles") if not shutil.which(t)]
     if missing:
-        raise SystemExit(f"The MapLibre map needs {' and '.join(missing)}: brew install tippecanoe pmtiles")
+        raise SystemExit(f"The map needs {' and '.join(missing)}: brew install tippecanoe pmtiles")
 
 
 ARCHIVE = "map.pmtiles"

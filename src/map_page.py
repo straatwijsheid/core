@@ -1,6 +1,5 @@
-"""The map's page: the head tags, the stylesheet, the panel, the legend and the footer. Markup, style and script are files in src/map_templates/;
+"""Parts of the map's page: the head tags, the panel, the legend and the footer. Markup, style and script are files in src/map_templates/;
 this module fills their __PLACEHOLDERS__."""
-import json
 from html import escape
 from pathlib import Path
 
@@ -25,13 +24,6 @@ def template(name: str) -> str:
 DESIGN = Path(__file__).resolve().parent / "map_design"    # tokens and fonts vendored from the website (vendor_design.py)
 
 
-def style() -> str:
-    """The stylesheet: the design tokens, the @font-face rules (files under assets/fonts/) and the map's own rules. It goes in the
-    body, after Leaflet's stylesheets in the head, so that the map's rules win where both style the same thing."""
-    css = (DESIGN / "fonts.css").read_text(encoding="utf-8") + (DESIGN / "tokens.css").read_text(encoding="utf-8") + template("map.css")
-    return f"<style>\n{css}</style>"
-
-
 def icon_head() -> str:
     return f'<meta name="theme-color" content="#0b5aa6">\n<link rel="icon" href="{SITE_URL}favicon.svg" type="image/svg+xml">\n'
 
@@ -50,20 +42,9 @@ def seo_head() -> str:
             f'<meta property="og:image" content="{SITE_URL}og.png">\n')
 
 
-def gemeente_panel(registry: list[dict], map_name: str, render: dict, initial: list[str]) -> str:
-    """The map's controls: a compact card (search and a removable tag per shown gemeente), the full gemeente list and the layer
-    switches (each opened on request), and the card a tap shows on a buurt that is not loaded. A gemeente's data lives in its own
-    script file (data/gm####.js, named by CBS code) that is fetched the first time it is switched on."""
-    page = panel_markup(registry, initial).replace("<script>__SCRIPT__</script>", "<script>" + template("popup.js") + template("panel.js") + "</script>")
-    js_registry = json.dumps([
-        {k: g[k] for k in ("id", "name", "streets", "bounds", "rv") if k in g} for g in registry
-    ])
-    return page.replace("__MAP__", json.dumps(map_name)).replace("__REGISTRY__", js_registry)\
-        .replace("__RENDER__", json.dumps(render, separators=(",", ":"), ensure_ascii=False)).replace("__INITIAL__", json.dumps(initial))
-
-
 def panel_markup(registry: list[dict], initial: list[str]) -> str:
-    """The card, the lists and the tap card as markup (both maps use it); its `<script>__SCRIPT__</script>` is left for the caller."""
+    """The map's controls as markup: a compact card (search and a removable tag per shown gemeente), the full gemeente list and the layer
+    switches (each opened on request), and the card a tap shows on a buurt that is not shown."""
     rows = "".join(
         f'''<div class="gm-row"><label><input type="checkbox" class="gm-check" autocomplete="off" data-g="{g["id"]}"{" checked" if g["id"] in initial else ""}>
         {escape(g["name"], quote=False)} <span class="gm-count" data-g="{g["id"]}">{g["streets"]:,} streets</span></label>

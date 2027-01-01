@@ -1,4 +1,4 @@
-/* What the MapLibre page adds to map.css (the card, panels, key and footer are shared with the Leaflet page): the map itself,
+/* What map.css (the card, panels, key and footer) does not cover: the map itself,
    MapLibre's popups and controls, the zoom hint and the error message. */
 html, body { margin: 0; height: 100%; }
 #map { position: absolute; inset: 0; }

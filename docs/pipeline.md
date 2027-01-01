@@ -116,5 +116,5 @@ Notes per stage:
 | `Incompatible knowledge repository` | the knowledge checkout and the code disagree on `schema_version`: update the one the message names |
 | `No knowledge at ...` | run `pipeline.py bootstrap`, or point `knowledge_dir` at a checkout |
 | `names N gemeenten` | two gemeenten share the name (Bergen): pass the CBS code |
-| `The MapLibre map needs tippecanoe and pmtiles` | `brew install tippecanoe pmtiles` (or `map_renderer = "leaflet"` for the old page, which needs neither) |
+| `The map needs tippecanoe and pmtiles` | `brew install tippecanoe pmtiles` |
 | a gemeente is missing from the map | `pipeline.py status` shows which stage has not run for it |

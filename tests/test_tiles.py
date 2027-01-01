@@ -1,4 +1,4 @@
-"""The tiled map's build (core#45): the layer files, the page, staging marks and the range header; and the archive itself where
+"""The map's build (core#45): the layer files, the page, staging marks and the range header; and the archive itself where
 tippecanoe is installed."""
 import json
 import math
@@ -69,16 +69,15 @@ assert "Built &lt;today&gt;." in html and 'id="sw-error"' in html
 for name in ("maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css", "pmtiles.js", "maplibre-gl.LICENSE.txt", "pmtiles.LICENSE.txt"):
     assert (map_gl.VENDOR / name).stat().st_size > 0, name
 
-# the card, the lists, the legend and the footer are the Leaflet page's; everything the script looks up is in the page
+# everything the script looks up is in the page
 for ident in set(re.findall(r'\$\("([a-z0-9-]+)"\)', (map_gl.TEMPLATES / "map.js").read_text())):
     assert f'id="{ident}"' in html, ident
-# the search index is the Leaflet page's, split: names to type against, and per gemeente where each one is, in the same order
+# the search index, split: names to type against, and per gemeente where each one is, in the same order
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
     index = {"s": [["A;straat", "gm0001", 1, 2, 3, 4, ""], ["Bpad", "gm0002", 5, 6, 7, 8, "p"], ["Cstraat", "gm0001", 9, 10, 11, 12, "c"]],
              "b": [["Wijk", "gm0002", 13, 14, 15, 16]]}
-    (tmp / "search.js").write_text(f"window.GM_SEARCH={json.dumps(index)};\n", encoding="utf-8")
-    address = map_gl.search_files(tmp, tmp / "out")
+    address = map_gl.search_files(index, tmp / "out")
     names = {row[0]: row[1:] for row in json.loads((tmp / "out" / "search.json").read_text())}
     assert names["gm0001"][1:] == ["A;straat\nCstraat", "-c", ""] and names["gm0002"][1:] == ["Bpad", "p", "Wijk"], names
     places = {gid: json.loads((tmp / "out" / "search" / f"{gid}.json").read_text()) for gid in names}
@@ -86,12 +85,10 @@ with tempfile.TemporaryDirectory() as tmp:
     # both addresses change with their content
     assert re.fullmatch(r"data/search\.json\?v=[0-9a-f]{12}", address) and all(re.fullmatch(r"[0-9a-f]{12}", names[g][0]) for g in names)
     index["s"][0][2] = 99
-    (tmp / "search.js").write_text(f"window.GM_SEARCH={json.dumps(index)};\n", encoding="utf-8")
-    assert map_gl.search_files(tmp, tmp / "out") != address
+    assert map_gl.search_files(index, tmp / "out") != address
     index["s"][0][0] = "two\nlines"
-    (tmp / "search.js").write_text(f"window.GM_SEARCH={json.dumps(index)};\n", encoding="utf-8")
     try:
-        map_gl.search_files(tmp, tmp / "out")
+        map_gl.search_files(index, tmp / "out")
         raise AssertionError("a name with a line break was accepted")
     except SystemExit:
         pass
@@ -122,7 +119,7 @@ if shutil.which("node"):
     assert got == [[206, 1, "no-store", 9], [200, 1, "no-store", 0], [206, 2, "no-store", 9], [206, 2, "no-store", 9],
                    ["threw", 2, "no-store", 0], ["threw", 1, "no-store", 0]], got
 
-# the popup text, as both maps write it (needs node, which CI has)
+# the popup text (needs node, which CI has)
 if shutil.which("node"):
     probe = (map_page.template("popup.js") +
              'const P = swPopup([{id:"gm0001",name:"Ergens",rv:"x/REVIEW.md"}], {tiers:{1:"one",5:"five"}, basis:{wikidata:"Wikidata match"}, unresolved:"unknown", sheetBase:"https://s/", formUrl:"https://f/"});'

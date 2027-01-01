@@ -1,4 +1,4 @@
-"""The MapLibre map (core#45): a static site in build/output/maplibre/, built beside the Leaflet map when MAP_RENDERER is "maplibre".
+"""The map (core#45): a static MapLibre site in build/output/maplibre/.
 
   index.html            the page: markup, style and script from src/map_templates/gl/, with its settings inline
   tiles/map.pmtiles     streets and buurten (tiles.py); the page asks for it with ?v=<content hash>
@@ -10,7 +10,7 @@
   data/lookup/          the name lists the website's contribution form reads (unchanged contract)
   PROVENANCE.json
 
-It needs a web server that answers range requests (src/serve.py locally), so unlike the Leaflet map it cannot be opened from disk."""
+It needs a web server that answers range requests (src/serve.py locally), so it cannot be opened from disk."""
 from __future__ import annotations
 
 import hashlib
@@ -29,18 +29,14 @@ TEMPLATES = map_page.TEMPLATES / "gl"
 SITE_DIR = "maplibre"                 # under config.OUTPUT
 
 
-def search_files(data_dir: Path, site_data: Path) -> str:
-    """Splits the Leaflet page's search index (data/search.js, from write_data) in two, so that typing needs the names only:
+def search_files(index: dict, site_data: Path) -> str:
+    """Writes the search index (from write_data) in two parts, so that typing needs the names only:
 
       search.json        one [gemeente id, version, street names, way classes, buurt names] per gemeente; names are joined by newlines,
                          the way classes are one character per street ("-" for an ordinary one). Read when the search box is first used.
       search/<id>.json   {"s": [[south, west, north, east]], "b": [...]} in the order of those names. Read when a result is chosen.
 
     Returns the address the page asks for search.json with; `version` does the same for the box files."""
-    script, prefix = (data_dir / "search.js").read_text(encoding="utf-8"), "window.GM_SEARCH="
-    if not script.startswith(prefix):
-        raise SystemExit(f"{data_dir / 'search.js'} does not start with {prefix}")
-    index = json.loads(script[len(prefix):].rstrip().rstrip(";"))
     parts = {}                                    # gemeente id -> kind -> its rows, in the index's order
     for kind in "sb":
         for row in index[kind]:
@@ -72,7 +68,7 @@ def page(registry: list[dict], render: dict, initial: list[str], archive: str, a
                 **{k: render[k] for k in ("basis", "tiers", "unresolved", "sheetBase", "formUrl")}}
     # "</" cannot appear inside the inline JSON, or a name could end the script element
     data = json.dumps(settings, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
-    markup = map_page.panel_markup(registry, initial).replace("<script>__SCRIPT__</script>", "") + map_page.legend() + map_page.footer(escape(provenance_line))
+    markup = map_page.panel_markup(registry, initial) + map_page.legend() + map_page.footer(escape(provenance_line))
     style = "".join(p.read_text(encoding="utf-8") for p in (map_page.DESIGN / "fonts.css", map_page.DESIGN / "tokens.css",
                                                             map_page.TEMPLATES / "map.css", TEMPLATES / "map.css"))
     fill = {"__TITLE__": "Straatwijsheid: " + map_page.TAGLINE, "__HEAD__": map_page.seo_head() + map_page.icon_head(),
@@ -82,8 +78,8 @@ def page(registry: list[dict], render: dict, initial: list[str], archive: str, a
     return "".join(fill.get(part, part) for part in parts)       # one pass: nothing filled in is scanned for placeholders again
 
 
-def build(feats: dict, bfeats: dict, registry: list[dict], render: dict, initial: list[str], provenance_line: str) -> Path:
-    """Writes the site into build/output/maplibre/ (rewritten completely) and returns it. Run after write_data: it takes its name lists."""
+def build(feats: dict, bfeats: dict, search: dict, registry: list[dict], render: dict, initial: list[str], provenance_line: str) -> Path:
+    """Writes the site into build/output/maplibre/ (rewritten completely) and returns it. Run after write_data and write_stats: it copies their files."""
     site = config.OUTPUT / SITE_DIR
     tiles.require_tools()
     shutil.rmtree(site, ignore_errors=True)
@@ -93,9 +89,9 @@ def build(feats: dict, bfeats: dict, registry: list[dict], render: dict, initial
     shutil.copytree(map_page.DESIGN / "fonts", site / "assets" / "fonts")
     shutil.copytree(config.OUTPUT / "data" / "lookup", site / "data" / "lookup")
     shutil.copytree(config.OUTPUT / "data" / "stats", site / "data" / "stats")
-    search = search_files(config.OUTPUT / "data", site / "data")
+    search_address = search_files(search, site / "data")
     prov = config.OUTPUT / "PROVENANCE.json"
     if prov.exists():
         shutil.copy(prov, site / "PROVENANCE.json")
-    (site / "index.html").write_text(page(registry, render, initial, f"tiles/{tiles.versioned(archive)}", archive.stat().st_size, search, provenance_line), encoding="utf-8")
+    (site / "index.html").write_text(page(registry, render, initial, f"tiles/{tiles.versioned(archive)}", archive.stat().st_size, search_address, provenance_line), encoding="utf-8")
     return site

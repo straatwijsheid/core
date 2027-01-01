@@ -70,6 +70,10 @@ def test_reconcile_reproduces_the_golden_classification_and_outputs_build():
             tiers = [r["evidence_tier"] for k, r in got.items() if k[0].lower() == x["id"]]
             assert [sum(c) for c in zip(*x["tiers"].values())] == [tiers.count(t) for t in range(1, 6)], x["id"]
         assert len(stats["gemeenten"]) == 3
+        for x in stats["gemeenten"]:
+            described = sum(1 for k, r in got.items() if k[0].lower() == x["id"] and r["evidence_tier"] in (1, 2) and r.get("entity_description"))
+            assert x["texts"]["street_descriptions"]["en"] == described, (x["id"], x["texts"], described)
+        assert sum(x["texts"]["buurt_themes"]["en"] for x in stats["gemeenten"]) > 0
         assert (build / "output" / "maplibre" / "data" / "stats" / "v1" / "gemeenten.json").exists()
         prov = json.loads((build / "output" / "PROVENANCE.json").read_text())
         assert stats["generated_at"] == prov["generated_at"]

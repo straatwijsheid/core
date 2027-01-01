@@ -70,4 +70,14 @@ for bad in (("gm0772", "canal", 1), ("gm0772", "street", 6)):                   
     except ValueError:
         continue
     raise AssertionError(f"counted {bad}")
+# translations: real ones only, for identified streets and themed buurten; Fryslân's descriptions are counted apart for Frisian
+fy_entries = [{"id": "gm0772", "name": "Eindhoven", "province": "Noord-Brabant"}, {"id": "gm1900", "name": "Súdwest-Fryslân", "province": "Fryslân"}]
+texts = [("gm0772", 1, {"en": "A", "nl": "a"}), ("gm0772", 2, {"en": "A"}), ("gm0772", 5, {"en": "B", "nl": "b"}), ("gm0772", 1, {}),
+         ("gm1900", 1, {"en": "A", "fy": "à"}), ("gm1900", 2, {"en": "C"})]
+themed = [("gm0772", {"en": "Birds", "nl": "Vogels"}), ("gm1900", {"en": "Trees"})]
+stats = map_data.stats_file([], fy_entries, prov, texts, themed)
+by_id = {x["id"]: x["texts"] for x in stats["gemeenten"]}
+assert by_id["gm0772"] == {"street_descriptions": {"en": 2, "nl": 1, "fy": 0}, "buurt_themes": {"en": 1, "nl": 1, "fy": 0}}, by_id
+assert by_id["gm1900"] == {"street_descriptions": {"en": 2, "nl": 0, "fy": 1}, "buurt_themes": {"en": 1, "nl": 0, "fy": 0}}, by_id
+assert stats["distinct_descriptions"] == {"all": {"en": 2, "nl": 1}, "fryslan": {"en": 2, "fy": 1}}, stats["distinct_descriptions"]
 print("ok")

@@ -68,7 +68,7 @@ The map is a few files, and a visitor loads only what they look at:
 | `data/search.json` | one entry per gemeente: its street names, their way classes and its buurt names. 0.7 MB (0.24 MB compressed) for 59 gemeenten | the first time the search box is used |
 | `data/search/gm####.json` | where each of that gemeente's streets and buurten is (south, west, north, east), in the order of the names | when a search result in that gemeente is picked |
 | `data/lookup/v1/gemeenten.json`, `data/lookup/v1/streets/gm####.json` | plain name lists for the website's contribution form (below); the map itself never loads them | by the form, on [straatwijsheid.nl/meedoen](https://straatwijsheid.nl/meedoen/) |
-| `data/stats/v1/gemeenten.json` | street counts per gemeente, way class and evidence tier (below); the map itself never loads it | by the website's statistics pages, when the site is built |
+| `data/stats/v1/gemeenten.json` | street counts per gemeente, way class and evidence tier, and text counts per language (below); the map itself never loads it | by the website's statistics pages, when the site is built |
 | `assets/` | MapLibre GL JS and PMTiles at pinned versions (not from a CDN), the Overpass font | with the page |
 
 The tile file's address carries its content hash (`map.pmtiles?v=...`), and so do the search files, so a page that is still open after a new deploy still finds the file it was built with. The file is read with `cache: "no-store"` and its size is checked against the build's, because GitHub Pages can answer a range request with the whole file after a redeploy. A request that fails on the network is made once more.
@@ -93,10 +93,14 @@ The website's statistics pages (website#30) are built from one file, `data/stats
 ```json
 {"schema": 1, "generated_at": "2026-12-31T08:13:32Z", "code": {"commit": "…", "dirty": false}, "knowledge": {"commit": "…", "dirty": false},
  "gemeenten": [{"id": "gm0772", "name": "Eindhoven", "province": "Noord-Brabant",
-                "tiers": {"street": [0, 0, 0, 0, 0], "path": [0, 0, 0, 0, 0], "planned": [0, 0, 0, 0, 0]}}]}
+                "tiers": {"street": [0, 0, 0, 0, 0], "path": [0, 0, 0, 0, 0], "planned": [0, 0, 0, 0, 0]},
+                "texts": {"street_descriptions": {"en": 0, "nl": 0, "fy": 0}, "buurt_themes": {"en": 0, "nl": 0, "fy": 0}}}],
+ "distinct_descriptions": {"all": {"en": 0, "nl": 0}, "fryslan": {"en": 0, "fy": 0}}}
 ```
 
 The five numbers are the streets at evidence tier 1 to 5. A gemeente in the map is listed even when none of its streets is identified. There are counts only, no shares and no province totals: the website adds them up. The file carries the date and commits of its build, and is attached to each release, so a later progress-over-time view can read the old ones.
+
+`texts` says how much long-form text exists per language: descriptions of identified streets (tiers 1 and 2), and themes of the buurten on the map. Only a text that exists in that language counts, not the fallback the map shows. `distinct_descriptions` counts each different English description once, which is what a translator has to write; `fryslan` covers that province only, the one where Frisian is expected (the website shows Frisian nowhere else).
 
 Like the name lists, this is a contract with another repository: a v1 file only ever gains fields. Written by `write_stats` in `src/map_data.py` and tested in `tests/test_map_lookup.py`.
 

@@ -336,6 +336,8 @@ Layers are applied in this order; a later one wins on the same street. `legacy_h
 
 Long-form text in the knowledge files (`entity_description`, a correction's `reason`, a gemeente's buurt `theme` in `buurt_themes.json`) is an object keyed by language: `{"en": "Seafarers", "nl": "Zeevaarders"}`. `en` is required; `nl` (Dutch) and `fy` (Frisian) are optional and fall back to English; no other keys are accepted. In `streets_final.json`, the CSV files and the map, the plain field holds the English and a translation, where there is one, is a field of its own with the language added (`entity_description_nl`, `buurt_theme_fy`, `theme_nl`). Street, buurt and gemeente names are not translated.
 
+A namesake's `entity_label` is its identity and stays English. The map shows its Dutch or Frisian name, where it differs, from the knowledge repository's `global/namesake_names.json`: `{"thing": {"Birch": {"nl": "Berk"}}}`, by category and English name.
+
 ## Knowledge files
 
 `knowledge/global/`: the curated lists. Per-gemeente files are described above (`corrections.json`, the override layers) plus `review_notes.json` (`{"notes": {street: note}}` shown in the review sheet) and `REVIEW.md` (the generated review sheet).
@@ -355,6 +357,7 @@ Long-form text in the knowledge files (`entity_description`, a correction's `rea
 | `common_compounds.txt` | Street names that are ordinary compounds, one per line. |
 | `rule_exclusions.json` | Rule proposals reviewed and rejected: rule to `{street: reason}`. |
 | `wrong_namesakes.json` | Street name without its road word to the automatically matched labels that are wrong (`wrong`), the reviewed answer (`category`, `subcategory`, `label`, `description`; none: a person who is not identified) and why. |
+| `namesake_names.json` | Namesakes' names in Dutch and Frisian, where they differ from the English `entity_label`: category to English name to `{"nl": ..., "fy": ...}`. The map shows them; the English name stays the namesake's identity. |
 | `rules_status.json` | `disabled`: rule to a dated reason; a disabled rule is left out of runs that name no rule. |
 | `theme_labels.json` | Plain-language names of street kinds, used to word derived buurt themes. |
 | `osm_entity_kinds.json` | Reviewed `[category, subcategory, description]` for Wikidata items that OpenStreetMap etymology tags point to. |

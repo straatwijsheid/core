@@ -43,7 +43,7 @@ function swPopup(G, R, I) {
         }
         var d = I.pick(p, "d");
         if (d && brief && d.length > 200) d = d.slice(0, 200).replace(/ +[^ ]*$/, "") + "…";
-        h += t("popup.likely") + " <b>" + esc(p.e) + "</b>" + (d ? " &mdash; " + esc(d) : "");
+        h += t("popup.likely") + " <b>" + esc(I.pick(p, "e")) + "</b>" + (d ? " &mdash; " + esc(d) : "");
         if (p.u && !brief) h += ' &nbsp;<a href="' + esc(p.u) + '" target="_blank" rel="noopener">[' + t("popup.source") + ']</a>';
         // the lookup's score would read as certainty next to "unconfirmed", so those show none
         return h + "<br>" + t("popup.category") + " " + kind(p) + (p.b === "wikidata_unconfirmed" ? "" : " &middot; " + t("popup.confidence") + ": " + t("level." + p.l, null, String(p.l)) + " (" + esc(p.f) + ")")

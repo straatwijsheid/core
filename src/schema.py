@@ -16,7 +16,8 @@ from pathlib import Path
 
 import config
 
-SCHEMA_VERSION = 1           # the version of the knowledge layout this code reads
+SCHEMA_VERSION = 2           # the version of the knowledge layout this code writes (2: long-form text is an object by language)
+OLDEST_READ = 1              # the oldest it still reads: plain strings are English (localized.load)
 
 
 class SchemaMismatch(SystemExit):
@@ -44,9 +45,9 @@ def found() -> int | None:
 
 
 def require() -> None:
-    """Raise SchemaMismatch unless the knowledge checkout's schema_version equals SCHEMA_VERSION."""
+    """Raise SchemaMismatch unless the knowledge checkout's schema_version is one this code reads (OLDEST_READ to SCHEMA_VERSION)."""
     v = found()
-    if v == SCHEMA_VERSION:
+    if v is not None and OLDEST_READ <= v <= SCHEMA_VERSION:
         return
     where = config.KNOWLEDGE
     if v is None:
@@ -56,7 +57,7 @@ def require() -> None:
         what = f"{where} has schema_version {v}, newer than the {SCHEMA_VERSION} this code reads"
         fix = "update this code (git pull)"
     else:
-        what = f"{where} has schema_version {v}, older than the {SCHEMA_VERSION} this code reads"
+        what = f"{where} has schema_version {v}, older than the {OLDEST_READ} this code reads"
         fix = "update the knowledge checkout (git -C knowledge pull)"
     raise SchemaMismatch(f"Incompatible knowledge repository: {what}.\n  To fix: {fix}.")
 

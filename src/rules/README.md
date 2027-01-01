@@ -106,7 +106,7 @@ If a rule proposes something wrong, do not edit its layer by hand: the next `--a
 
 ## Add a correction
 
-Add an entry to the gemeente's `corrections.json` (fields: `gemeente`, `street`, `category`, `subcategory`, `entity_label`, `entity_description`, `confidence`, `reason`, optional `from_osm`; always a `reason`), then `--apply corrections`.
+Add an entry to the gemeente's `corrections.json` (fields: `gemeente`, `street`, `category`, `subcategory`, `entity_label`, `entity_description`, `confidence`, `reason`, optional `from_osm`; always a `reason`; `entity_description` and `reason` are objects by language, `{"en": "..."}`, with optional `nl` and `fy`), then `--apply corrections`.
 A correction that names a street not in the data is skipped, not an error. The format and workflow are in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## Add a rule

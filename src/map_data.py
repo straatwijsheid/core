@@ -13,6 +13,7 @@ import shapely
 
 import config
 import gemeenten
+import localized
 import overrides
 import review_sheet
 from map_style import CATEGORY_COLORS, TRUSTED_ENTITY_SOURCES, subgroup_color
@@ -43,7 +44,8 @@ def load():
     keys = list(zip(streets["gemeente_code"], streets["name"]))
     for field, default in (("category", "unresolved"), ("subcategory", None), ("confidence", None),
                            ("source", None), ("entity_label", None), ("entity_description", None),
-                           ("buurt_theme", None), ("source_url", None), ("evidence_tier", None), ("notes", None), ("derived_by_rule", None)):
+                           ("buurt_theme", None), ("source_url", None), *((f"{f}_{l}", None) for f in ("entity_description", "notes") for l in localized.OPTIONAL),
+                           ("evidence_tier", None), ("notes", None), ("derived_by_rule", None)):
         streets[field] = [final.get(k, {}).get(field, default) for k in keys]
 
     streets["analyzed"] = [k in final for k in keys]
@@ -61,12 +63,21 @@ def basis(row) -> str:
     return "rule" if source == "claude_knowledge" and isinstance(rule, str) and rule else source
 
 
-def reason(row) -> str | None:
+def reason(row, field: str = "notes") -> str | None:
     """A reviewer's reason for this street (corrections.json), which the popup shows. Other notes are the pipeline's bookkeeping and stay out."""
-    note = row.get("notes")
+    note = row.get(field)
     if isinstance(note, str) and note.startswith(overrides.CORRECTION_NOTE):
         return note[len(overrides.CORRECTION_NOTE):].strip() or None
     return None
+
+
+def translated(row) -> dict:
+    """The popup's Dutch and Frisian texts (`d_nl`, `r_fy`, ...), only where there are any: the map falls back to `d` and `r`."""
+    out = {}
+    for lang in localized.OPTIONAL:
+        d, r = row.get(f"entity_description_{lang}"), reason(row, f"notes_{lang}")
+        out.update({k: v for k, v in ((f"d_{lang}", d), (f"r_{lang}", r)) if isinstance(v, str) and v})
+    return out
 
 
 def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten):
@@ -76,7 +87,8 @@ def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
         theme = themes.get((row["gemeente_code"], row["name"]))
         props = {"n": row["name"], "w": row["wijk"], "g": row["gemeente_code"].lower()}   # g: the map's gemeente id, so a click can load it
         if theme:
-            props.update(t=theme["theme"], c=CATEGORY_COLORS.get(theme["category"], "#9ca3af"), f=theme["confidence"])
+            props.update(t=theme["theme"], c=CATEGORY_COLORS.get(theme["category"], "#9ca3af"), f=theme["confidence"],
+                         **{f"t_{l}": v for l, v in localized.translations(theme["theme"]).items()})
         else:
             # not labeled: outline only, so the area is still visible; o=1 if analyzed but no streets
             props["o"] = int(row["gemeente_code"] in analyzed_gemeenten)
@@ -115,6 +127,7 @@ def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
                 gprops["s"] = gsub
                 if reason(row):
                     gprops["r"] = reason(row)
+                    gprops.update({k: v for k, v in translated(row).items() if k.startswith("r_")})
             if row.get("analyzed", True) and row["name"] in sheets.get(row["gemeente_code"], {}):
                 gprops["a"] = sheets[row["gemeente_code"]][row["name"]]       # anchor of its buurt/section in the gemeente's review sheet
             feats[row["gemeente_code"]].append({"type": "Feature", "properties": gprops, "geometry": geom})
@@ -131,6 +144,7 @@ def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
                 props[key] = row[field]
         if reason(row):
             props["r"] = reason(row)
+        props.update(translated(row))
         if row["name"] in sheets.get(row["gemeente_code"], {}):
             props["a"] = sheets[row["gemeente_code"]][row["name"]]           # a named street the sheet asks about (e.g. an unconfirmed match)
         feats[row["gemeente_code"]].append({"type": "Feature", "properties": props, "geometry": geom})

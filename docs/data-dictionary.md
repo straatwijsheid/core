@@ -102,7 +102,7 @@ The themes, flat (`src/export_csv.py`); `subthemes` is not exported.
 | `category` | enum | What kind of thing the street is named after: see [category](#category). |
 | `subcategory` | enum or null | The finer kind: see [subcategory](#subcategory). Null when only the category is known. |
 | `entity_label` | text or null | The specific namesake ("Frits Philips", "Saint John"), only where a source identifies one. Null for kind-only and unidentified streets. |
-| `entity_description` | text or null | A short description of the namesake: a Wikidata description, or ours. For species, `<Latin name>; Dutch name '<stem>'`. A description saying "only the kind of namesake is asserted" marks a kind-only label. |
+| `entity_description` | text by language | A short description of the namesake: a Wikidata description, or ours. For species, `<Latin name>; Dutch name '<stem>'`. A description saying "only the kind of namesake is asserted" marks a kind-only label. Stored as an object by language, `{"en": ..., "nl": ..., "fy": ...}`: see [text by language](#text-by-language). |
 | `confidence` | number 0 to 1 | The source's own score for this classification. Not a probability and not comparable across sources; the map words it as high (0.75 or more), medium (0.5 or more) or low. See [confidence](#confidence). |
 | `source` | enum | As in `streets_final.json`; `claude_knowledge` is the default for rule and hand-made entries. |
 | `source_url` | URL or null | Where the evidence is, usually the namesake's Wikidata page. Present only for some rows. |
@@ -119,9 +119,9 @@ The themes, flat (`src/export_csv.py`); `subthemes` is not exported.
 | `category` | enum | What kind of thing the street is named after: see [category](#category). |
 | `subcategory` | enum or null | The finer kind: see [subcategory](#subcategory). Null when only the category is known. |
 | `entity_label` | text or null | The specific namesake ("Frits Philips", "Saint John"), only where a source identifies one. Null for kind-only and unidentified streets. |
-| `entity_description` | text or null | A short description of the namesake: a Wikidata description, or ours. For species, `<Latin name>; Dutch name '<stem>'`. A description saying "only the kind of namesake is asserted" marks a kind-only label. |
+| `entity_description` | text by language | A short description of the namesake: a Wikidata description, or ours. For species, `<Latin name>; Dutch name '<stem>'`. A description saying "only the kind of namesake is asserted" marks a kind-only label. Stored as an object by language, `{"en": ..., "nl": ..., "fy": ...}`: see [text by language](#text-by-language). |
 | `confidence` | number 0 to 1 | The source's own score for this classification. Not a probability and not comparable across sources; the map words it as high (0.75 or more), medium (0.5 or more) or low. See [confidence](#confidence). |
-| `reason` | text | Why. Required: a correction without a reason is not accepted. |
+| `reason` | text by language | Why. Required: a correction without a reason is not accepted. Stored as an object by language, `{"en": ..., "nl": ..., "fy": ...}`: see [text by language](#text-by-language). |
 | `source_url` | text or absent | A link the contributor gave as the source (a review-sheet answer's link). It is shown as the street's `[source]` and does not make the entry tier 1. |
 | `from_osm` | true or absent | Take the namesake (label, description, Wikidata link) from the street's OpenStreetMap etymology record, keeping the kind given here; the source becomes `osm_etymology` (tier 1). |
 
@@ -329,6 +329,10 @@ Layers are applied in this order; a later one wins on the same street. `legacy_h
 | 23 | `hamlet_names` | street carrying a hamlet's name within 1 km (OSM) -> that hamlet, place / local name, tier 2; also over other readings |
 | 24 | `osm_etymology` | OpenStreetMap name:etymology(:wikidata) -> the namesake, tier 1 (conflicts with our tier 1-2 are left alone) |
 | 25 | `corrections` | reviewed street-level corrections from knowledge/gemeenten/<province>/<gemeente>/corrections.json |
+
+### text by language
+
+Long-form text in the knowledge files (`entity_description`, a correction's `reason`, a gemeente's buurt `theme` in `buurt_themes.json`) is an object keyed by language: `{"en": "Seafarers", "nl": "Zeevaarders"}`. `en` is required; `nl` (Dutch) and `fy` (Frisian) are optional and fall back to English; no other keys are accepted. In `streets_final.json`, the CSV files and the map, the plain field holds the English and a translation, where there is one, is a field of its own with the language added (`entity_description_nl`, `buurt_theme_fy`, `theme_nl`). Street, buurt and gemeente names are not translated.
 
 ## Knowledge files
 

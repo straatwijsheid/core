@@ -21,6 +21,7 @@ from pathlib import Path
 
 import config
 import knowledge
+import localized
 
 LEGACY = "legacy_hand"
 CORRECTION_NOTE = "Reviewed correction: "   # how a corrections.json reason starts in `notes`; the map shows such a reason in the popup
@@ -75,8 +76,24 @@ def load_layer(name: str, disk: bool = False) -> list[dict]:
     out = []
     for p in layer_files(name):
         code = knowledge.code_of_shard(p.parent.parent)
-        out.extend({**o, "gemeente_code": code} for o in json.loads(p.read_text())["overrides"])
+        out.extend(_load_text({**o, "gemeente_code": code}) for o in json.loads(p.read_text())["overrides"])
     return out
+
+
+def _load_text(entry: dict) -> dict:
+    for f in ("entity_description", "notes"):
+        if f in entry:
+            entry[f] = localized.load(entry[f])
+    return entry
+
+
+def _dump_text(entry: dict) -> dict:
+    """A description is always stored as an object by language; notes are bookkeeping and stay a string unless there is a translation to keep."""
+    if entry.get("entity_description"):
+        entry["entity_description"] = localized.dump(entry["entity_description"])
+    if localized.translations(entry.get("notes")):
+        entry["notes"] = localized.dump(entry["notes"])
+    return entry
 
 
 def write_layer(name: str, entries: list[dict]) -> None:
@@ -84,7 +101,7 @@ def write_layer(name: str, entries: list[dict]) -> None:
     entries = sorted(entries, key=lambda o: (o["gemeente_code"], o["street"]))
     by: dict[str, list] = {}
     for o in entries:
-        by.setdefault(o["gemeente_code"], []).append({k: v for k, v in o.items() if k != "gemeente_code"})   # the code is the shard, not stored per entry
+        by.setdefault(o["gemeente_code"], []).append(_dump_text({k: v for k, v in o.items() if k != "gemeente_code"}))   # the code is the shard, not stored per entry
     keep = {layer_path(name, g) for g in by}
     for p in layer_files(name):
         if p not in keep:

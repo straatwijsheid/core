@@ -47,7 +47,7 @@ def test_newer_knowledge_says_update_the_code():
 
 def test_older_knowledge_says_update_the_checkout():
     with Tmp():
-        (config.KNOWLEDGE / "schema_version").write_text(f"{schema.SCHEMA_VERSION - 1}\n")
+        (config.KNOWLEDGE / "schema_version").write_text(f"{schema.OLDEST_READ - 1}\n")
         assert "git -C knowledge pull" in refused("older")
 
 

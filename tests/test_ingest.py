@@ -96,6 +96,13 @@ def test_namesake_names_checked():
     assert I.check_names("{nope")
 
 
+def test_fetched_descriptions_checked():
+    assert I.check_descriptions(json.dumps({"Bach": {"German composer": {"nl": "Duits componist", "wikidata": "Q1339"}}})) == []
+    for bad in ({"Bach": {"x": "y"}}, {"Bach": {"x": {"wikidata": "Q1"}}}, {"Bach": {"x": {"nl": ""}}}, {"Bach": {"x": {"nl": "y", "wikidata": "1339"}}}, []):
+        assert I.check_descriptions(json.dumps(bad)), bad
+    assert I.check_descriptions("{nope")
+
+
 def test_the_layer_must_match_the_corrections():
     entry = {"gemeente": "G", "street": "S", "category": "person", "subcategory": "writer_poet", "entity_label": "X",
              "entity_description": {"en": "poet", "nl": "dichter"}, "confidence": 0.9, "reason": {"en": "r", "nl": "reden"}}

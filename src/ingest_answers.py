@@ -249,6 +249,20 @@ def check_names(text: str) -> list[str]:
     return errors[:10]
 
 
+def check_descriptions(text: str) -> list[str]:
+    """global/description_translations.json: {namesake: {English description: {"nl": ..., "wikidata": "Q..."}}}."""
+    try:
+        entries = [(name, en, v) for name, texts in json.loads(text).items() for en, v in texts.items()]
+    except (ValueError, AttributeError) as e:
+        return [f"not a JSON object of namesakes holding descriptions: {e}"]
+    errors = []
+    for name, en, v in entries:
+        if not (isinstance(v, dict) and set(v) <= {*localized.OPTIONAL, "wikidata"} and any(k in v for k in localized.OPTIONAL)
+                and all(isinstance(x, str) and x for x in v.values()) and re.fullmatch(r"Q\d+", v.get("wikidata", "Q1"))):
+            errors.append(f"{name!r} {en!r}: must be an object with non-empty text under {' or '.join(map(repr, localized.OPTIONAL))}, and optionally 'wikidata'")
+    return errors[:10]
+
+
 def check_layer(source: str, layer: str, base: str) -> list[str]:
     """A gemeente's overrides/corrections.json (`layer`, what the build reads) must be what its corrections.json (`source`) now gives.
     `base` is corrections.json before the pull request: a new or changed correction must be in the layer; an old one may be missing,
@@ -311,6 +325,8 @@ def validate_changed(ref: str) -> int:
             results.append((f, *check_sheet(before(f), now(f))))
         elif f == "global/namesake_names.json":
             results.append((f, check_names(now(f)), []))
+        elif f == "global/description_translations.json":
+            results.append((f, check_descriptions(now(f)), []))
         elif f.endswith("/corrections.json") and not f.endswith("/overrides/corrections.json"):
             results.append((f, check_corrections(now(f)), stale_notes(now(f))))
     # the layer the build reads, for every gemeente whose corrections or layer changed (a deleted file counts too)

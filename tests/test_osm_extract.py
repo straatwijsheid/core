@@ -42,6 +42,19 @@ def test_streets_etymology_and_places_come_out_in_the_overpass_shapes():
     assert abs(places["De Rivier"]["lat"] - 51.005) < 1e-6 and abs(places["De Rivier"]["lon"] - 5.005) < 1e-6
 
 
+def test_a_scan_shared_between_processes_writes_the_same_files():
+    import gzip
+    with tempfile.TemporaryDirectory() as d:
+        pbf, one, many = Path(d) / "t.osm.pbf", Path(d) / "one", Path(d) / "many"
+        build(pbf)
+        assert X.write(pbf, one, jobs=1) == X.write(pbf, many, jobs=3)
+        for name in ("etymology.json", "places.json", "META.json"):
+            assert (one / name).read_text() == (many / name).read_text(), name
+        read = lambda out: gzip.open(out / "streets.jsonl.gz", "rt").read()
+        assert read(one) == read(many) and read(one).count("\n") == 2
+        assert sorted(p.name for p in many.iterdir()) == sorted(p.name for p in one.iterdir())      # no part files left behind
+
+
 def test_the_kind_rules_match_the_overpass_query():
     assert X.place_kind({"name": "x", "natural": "wood"}) == "natural=wood"
     assert X.place_kind({"natural": "wood"}) is None                      # unnamed

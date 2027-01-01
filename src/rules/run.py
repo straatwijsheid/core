@@ -18,9 +18,14 @@ from __future__ import annotations
 
 import argparse
 import collections
+import contextlib
+import io
 import json
+import os
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -214,6 +219,110 @@ def layer_for(n: str, ctx, proposals, force: bool = False):
     return new, added, differ
 
 
+WORKER_GB = 3          # memory to allow per worker (measured peak of one: 2.2 GB)
+MAX_JOBS = 4           # more is not faster: on a 10-core Mac a --check took 65 s with 4 workers and 86 s with 8
+
+
+def default_jobs() -> int:
+    """As many workers as the cores and the memory allow, up to MAX_JOBS."""
+    memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+    return max(1, min(MAX_JOBS, (os.cpu_count() or 2) - 1, int(memory // WORKER_GB)))
+
+
+_BEFORE: dict = {}      # per process: the final data under the changed layers, computed only when a rule's layer differs
+
+
+def _final_before(changed: dict) -> list[dict]:
+    import reconcile
+    key = tuple(sorted(changed))        # within one run a layer has one regenerated version, so the names identify the state
+    if key not in _BEFORE:
+        _BEFORE.clear()
+        _BEFORE[key] = reconcile.compute_final()
+    return _BEFORE[key]
+
+
+def evaluate(n: str, changed: dict, force: bool = False) -> tuple[str, list[dict], bool]:
+    """One rule, with `changed` holding the regenerated layers that differ from disk (all others are read from disk).
+    Returns (what to print, the rule's new layer, whether it gives the same answers as the layer on disk)."""
+    import reconcile
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), overrides.pending(changed):
+        # what this rule sees: hand classifications and every rule layer *below* it, never its own layer or anything above
+        # (a rule's proposals must not depend on its previous output, or regenerating would lose it)
+        ctx = Context.load(final=reconcile.compute_final(upto=n))
+        proposals = RULES[n][0](ctx)
+        excluded = excluded_streets(n)
+        if excluded:
+            dropped = [o for o in proposals if o.street in excluded]
+            proposals = [o for o in proposals if o.street not in excluded]
+            if dropped:
+                print(f"\n[{n}] excluded {len(dropped)} reviewed-and-rejected: {sorted({o.street for o in dropped})}")
+        same, diff, examples = compare(ctx, proposals)
+        print(f"\n[{n}] proposes {len(proposals)}: {same} already in the data, {diff} would change")
+        for e in examples:
+            print("   ", e)
+        new, added, differ = layer_for(n, ctx, proposals, force)
+        if n in overrides.APPEND_ONLY:
+            print(f"  accepted entries kept as they are: {len(new) - added}; proposals for streets without one: {added}; accepted entries this rule would answer differently today (kept): {differ}")
+        disk = overrides.load_layer(n, disk=True)
+        change = overrides.diff(disk, new)
+        print(f"  layer {n}: {len(new)} entries; against the layer on disk: {change['added']} added, {change['removed']} removed, {change['changed']} changed, {change['unchanged']} unchanged")
+        unchanged = overrides.same_answers(disk, new)
+        if unchanged:
+            effect = effects.Effect()          # the layer on disk again: the final data cannot differ
+        else:
+            before = _final_before(changed)
+            with overrides.pending({n: new}):
+                effect = effects.compare(before, reconcile.compute_final())
+        print(effect.line())
+    return out.getvalue(), new, unchanged
+
+
+def run_rules(names: list[str], chain: bool, jobs: int, force: bool = False) -> tuple[dict, dict]:
+    """Evaluate the rules in order, `jobs` at a time, and print each rule's report in that order. Returns ({rule: new layer}, {rule: the layers
+    among them that differ from disk}).
+
+    With `chain` (--apply, --verify) each rule builds on the layers regenerated before it. The rules are all started on the assumption that
+    those equal the layers on disk; when one turns out to differ, the rules after it are started again on top of it. The results are therefore
+    the same as running one at a time."""
+    layers, changed = {}, {}
+    began = time.time()
+    finished = 0
+
+    def report(n, result):
+        nonlocal finished
+        text, new, unchanged = result
+        print(text, end="", flush=True)
+        layers[n] = new
+        finished += 1
+        if not unchanged:
+            changed[n] = new
+        return not unchanged
+
+    def progress():
+        if finished < len(names):
+            print(progress_line(finished, len(names), names[finished], time.time() - began, time.time()), flush=True)     # flush: redirected output is buffered otherwise
+
+    progress()
+    if jobs <= 1 or len(names) <= 1:
+        for n in names:
+            report(n, evaluate(n, dict(changed) if chain else {}, force))
+            progress()
+        return layers, changed
+    with ProcessPoolExecutor(min(jobs, len(names)), mp_context=get_context("spawn")) as pool:
+        start = lambda rest: {n: pool.submit(evaluate, n, dict(changed) if chain else {}, force) for n in rest}
+        futures = start(names)
+        while finished < len(names):
+            n = names[finished]
+            differs = report(n, futures[n].result())
+            if differs and chain:               # what was computed for the later rules did not see this layer
+                for f in futures.values():
+                    f.cancel()
+                futures = start(names[finished:])
+            progress()
+    return layers, changed
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", action="store_true")
@@ -224,6 +333,7 @@ def main(argv=None):
     ap.add_argument("--cascade", action="store_true", help="with --apply: also regenerate every enabled rule above the named ones, in order (layers above a rule were computed seeing its old output)")
     ap.add_argument("--force", action="store_true", help="allow replacing tier-1 (externally verified) streets")
     ap.add_argument("--accept-effects", action="store_true", help="with --apply: write even if streets would get a worse tier or a different answer at the same tier")
+    ap.add_argument("--jobs", type=int, default=default_jobs(), help="rules to work on at once (default: %(default)s here, by cores and memory; 1: one at a time)")
     ap.add_argument("rules", nargs="*")
     a = ap.parse_args(argv)
     verify = a.verify
@@ -248,43 +358,16 @@ def main(argv=None):
         first = PRECEDENCE.index(names[0])
         names = order(set(names) | {n for n in PRECEDENCE[first:] if n in RULES and n not in off})
     import reconcile
-    pending = {}                       # --apply: the layers computed so far; they are written only when all of them pass the guard
-    before = None                      # the final data as it stands now (with `pending` when applying)
-    start = None                       # the final data on disk: the guard judges the net result against it
-    began = time.time()
-    for i, n in enumerate(names):
-        print(progress_line(i, len(names), n, time.time() - began, time.time()), flush=True)     # flush: redirected output is buffered otherwise
-        # what this rule sees: hand classifications and every rule layer *below* it, never its own layer or anything above
-        # (a rule's proposals must not depend on its previous output, or regenerating would lose it)
-        with overrides.pending(pending):
-            ctx = Context.load(final=reconcile.compute_final(upto=n))
-            proposals = RULES[n][0](ctx)
-            if before is None:
-                before = start = reconcile.compute_final()
-        excluded = json.loads(EXCLUSIONS.read_text()).get(n, {}) if EXCLUSIONS.exists() else {}
-        if excluded:
-            dropped = [o for o in proposals if o.street in excluded]
-            proposals = [o for o in proposals if o.street not in excluded]
-            if dropped:
-                print(f"\n[{n}] excluded {len(dropped)} reviewed-and-rejected: {sorted({o.street for o in dropped})}")
-        same, diff, examples = compare(ctx, proposals)
-        print(f"\n[{n}] proposes {len(proposals)}: {same} already in the data, {diff} would change")
-        for e in examples:
-            print("   ", e)
-        new, added, differ = layer_for(n, ctx, proposals, a.force)
-        if n in overrides.APPEND_ONLY:
-            print(f"  accepted entries kept as they are: {len(new) - added}; proposals for streets without one: {added}; accepted entries this rule would answer differently today (kept): {differ}")
-        change = overrides.diff(overrides.load_layer(n, disk=True), new)
-        print(f"  layer {n}: {len(new)} entries; against the layer on disk: {change['added']} added, {change['removed']} removed, {change['changed']} changed, {change['unchanged']} unchanged")
-        with overrides.pending({**pending, n: new}):
-            after = reconcile.compute_final()
-        effect = effects.compare(before, after)
-        print(effect.line())
-        if a.apply:
-            pending[n] = new
-            before = after             # the next layer is judged against the data as it will be after this one
+    # --apply: `pending` holds every regenerated layer (written only when all of them pass the guard), `changed` those that differ from disk
+    pending, changed = run_rules(names, chain=a.apply, jobs=a.jobs, force=a.force)
+    if a.apply:
+        # the guard judges the net result against the data on disk
+        net = effects.Effect()
+        if changed:
+            start = reconcile.compute_final()
+            with overrides.pending(changed):
+                net = effects.compare(start, reconcile.compute_final())
     if verify:
-        net = effects.compare(start, before)
         print(f"\nRe-applying every enabled rule in memory ({len(pending)} layers):\n{net.line()}")
         for kind, gemeente, street, was, now in net.examples:
             print(f"  {kind:8}{gemeente[:12]:13}{street:28} {was}  ->  {now}")
@@ -294,7 +377,6 @@ def main(argv=None):
         print("verify ok: re-applying the rules makes no answer different or worse.")
         return 0
     if a.apply:
-        net = effects.compare(start, before)
         if len(pending) > 1:
             print(f"\nNet effect of all {len(pending)} layers together:\n{net.line()}")
         if net.risky and not a.accept_effects:

@@ -6,6 +6,7 @@ a strongly monothematic buurt, the buurt theme wins (this is what fixes
 Pinkstraat -> "Pink" the singer, Pluvierlaan -> an unrelated person, etc.).
 """
 import config
+import filecache
 import localized
 import gemeenten
 import themes as themes_mod
@@ -334,24 +335,34 @@ def apply_manual_overrides(final: list[dict], exclude=(), upto: str | None = Non
     return final
 
 
+def load_streets(path: Path):
+    """build/raw/streets.geojson as a GeoDataFrame (read through filecache)."""
+    import geopandas as gpd
+    return gpd.read_file(path)
+
+
+def _street_index(path: Path) -> tuple[dict, dict]:
+    """({street name: [where it is]}, {(gemeente_code, name): (highway, way_class)}) from streets.geojson."""
+    gdf = filecache.read(path, load_streets)
+    context = {}
+    for name, gemeente, code, buurt in zip(gdf["name"], gdf["gemeente"], gdf["gemeente_code"], gdf["buurt"]):
+        context.setdefault(name, []).append({"gemeente": gemeente, "gemeente_code": code, "buurt": buurt})
+    ways = {}
+    if "way_class" in gdf:
+        ways = {(g, n): (h, w) for g, n, h, w in zip(gdf["gemeente_code"], gdf["name"], gdf["highway"], gdf["way_class"])}
+    return context, ways
+
+
 def compute_final(exclude=(), upto: str | None = None) -> list[dict]:
     """Classify every street in build/raw/streets.geojson from the Wikidata cache, the buurt themes and the override layers (in memory)."""
-    import geopandas as gpd
-
-    wikidata_results = load_jsonl(config.ENRICHED / "all_streets_wikidata.jsonl")
-    gdf = gpd.read_file(config.RAW / "streets.geojson")
-    context = {}
-    for _, row in gdf.iterrows():
-        context.setdefault(row["name"], []).append({"gemeente": row["gemeente"], "gemeente_code": row["gemeente_code"], "buurt": row["buurt"]})
+    wikidata_results = filecache.read(config.ENRICHED / "all_streets_wikidata.jsonl", load_jsonl)
+    context, ways = filecache.read(config.RAW / "streets.geojson", _street_index)
     # the cache keeps lookups for gemeenten that were dropped from the map: don't emit unplaced rows for them
     wikidata_results = [r for r in wikidata_results if r["street"] in context]
     themes = themes_mod.with_codes(load_json(config.ENRICHED / "buurt_themes_full.json"))["buurten"]
     themes_by_buurt = {(gemeenten.code_of(t["gemeente"]) if "gemeente_code" not in t else t["gemeente_code"], t["buurt"]): t for t in themes}
 
     final = apply_manual_overrides(reconcile(wikidata_results, context, themes_by_buurt), exclude=exclude, upto=upto)
-    ways = {}
-    if "way_class" in gdf:
-        ways = {(g, n): (h, w) for g, n, h, w in zip(gdf["gemeente_code"], gdf["name"], gdf["highway"], gdf["way_class"])}
     for row in final:
         row["evidence_tier"] = evidence_tier(row)
         h, w = ways.get((row["gemeente_code"], row["street"]), (None, None))

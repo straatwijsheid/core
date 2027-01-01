@@ -164,6 +164,13 @@ def append_only(accepted: list[dict], proposed: list[dict]) -> tuple[list[dict],
     return [dict(o) for o in accepted] + new, len(new), differ
 
 
+def same_answers(a: list[dict], b: list[dict]) -> bool:
+    """Whether two versions of a layer give the same final data: the same streets with the same fields, translations included."""
+    def view(entries):
+        return {(o["gemeente_code"], o["street"]): tuple((o.get(f), localized.translations(o.get(f))) for f in FIELDS) for o in entries}
+    return view(a) == view(b)
+
+
 def diff(old: list[dict], new: list[dict]) -> dict:
     """How a regenerated layer differs from the one on disk."""
     key = lambda o: (o["gemeente_code"], o["street"])

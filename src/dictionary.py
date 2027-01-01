@@ -333,6 +333,9 @@ def verify_themes(themes: list[dict]) -> list[str]:
     return problems
 
 
+OPTIONAL_KNOWLEDGE_FILES = {"namesake_names.json"}    # display only: without it the map shows the English names
+
+
 def verify_code() -> list[str]:
     """The dictionary against the code: CSV columns, override fields, the sources the map labels, every layer and every knowledge file."""
     import export_csv
@@ -352,7 +355,7 @@ def verify_code() -> list[str]:
     g = config.GLOBAL
     if g.exists():
         problems += [f"knowledge/global file not documented: {p.name}" for p in sorted(g.iterdir()) if p.is_file() and p.name not in KNOWLEDGE_FILES]
-        problems += [f"documented knowledge file missing: {k}" for k in KNOWLEDGE_FILES if not (g / k).exists()]
+        problems += [f"documented knowledge file missing: {k}" for k in KNOWLEDGE_FILES if k not in OPTIONAL_KNOWLEDGE_FILES and not (g / k).exists()]
     return problems
 
 

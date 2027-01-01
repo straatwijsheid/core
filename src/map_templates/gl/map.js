@@ -512,9 +512,9 @@ if (EMBED) {
 // in a frame whose page says which language (?embed=1&lang=nl), that page has the selector
 if (EMBED && SW_LANGS.includes(params.get("lang"))) $("sw-lang").hidden = true;
 const credits = () => { const foot = document.querySelector(".sw-foot"); if (foot) $("sw-credits").textContent = foot.textContent; };
-function setLanguage(lang) {
+function setLanguage(lang, save = true) {
   I.lang = lang;
-  try { if (store) store.setItem("sw-lang", lang); } catch (e) { console.warn(`language not saved: ${e.message}`); }
+  try { if (save && store) store.setItem("sw-lang", lang); } catch (e) { console.warn(`language not saved: ${e.message}`); }
   if (params.has("lang")) {                     // or a reload would go back to the address's language
     const address = new URL(location.href);
     address.searchParams.set("lang", lang);
@@ -531,6 +531,11 @@ function setLanguage(lang) {
   hint();
 }
 all("#sw-lang button").forEach(b => b.addEventListener("click", () => setLanguage(b.dataset.lang)));
+// a page that frames the map and has its own selector switches it without a reload: {type: "sw-lang", lang: "nl"}. Only that page
+// is heard, and nothing is saved here: the choice is the page's.
+if (EMBED) addEventListener("message", e => {
+  if (e.source === window.parent && e.data && e.data.type === "sw-lang" && SW_LANGS.includes(e.data.lang)) setLanguage(e.data.lang, false);
+});
 function legendDetail(flip) {
   const detail = $("legend-detail"), button = $("legend-toggle");
   if (flip) detail.style.display = detail.style.display === "none" ? "block" : "none";

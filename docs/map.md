@@ -53,7 +53,7 @@ One layout at every screen size. On narrow screens the same controls move to whe
 | Parameter | Effect |
 |---|---|
 | `?g=gm0772,gm0861` | open on these gemeenten (ids are the CBS codes in lower case; unknown ones are ignored) |
-| `?lang=nl` | the language, `en`, `nl` or `fy`; without it the visitor's saved choice, then the browser's preference, then English. With `?embed=1` the map hides its own selector, for a framing page that has one |
+| `?lang=nl` | the language, `en`, `nl` or `fy`; without it the visitor's saved choice, then the browser's preference, then English. With `?embed=1` the map hides its own selector, for a framing page that has one; that page switches the language without a reload by posting `{type: "sw-lang", lang: "nl"}` to the frame |
 | `?embed=1` | for a page that shows the map in a frame: no provenance line (it is in the legend), an *Open full map* link that keeps the gemeenten shown, and the name opens straatwijsheid.nl in a new tab |
 | `#zoom/lat/lon` | the view (MapLibre writes it as the map moves, so a link keeps the place); with `?g=` the gemeenten are shown at that view instead of being fitted |
 

@@ -56,7 +56,7 @@ A rule computes its proposals from the hand classifications plus the layers *bel
 | `directional_road` | `directional.py` | `global/directional_places.json`; gemeente, wijk and buurt names in the data | `<Place>se<road>` (Eindhovensedijk) leads to that place: place/dutch_town or foreign_town |
 | `species` | `species.py` | `global/species.txt` (Dutch stem = English name \| Latin name), `global/species_streets.txt` (exact street names) | a generic "Plant" or "Bird" description becomes the actual species, in the stable format `<Latin>; Dutch name '<stem>'` |
 | `label_cleanup` | `labels.py` | the saint list in the vocabulary | a label must name the namesake and not repeat the road word: "Saint Janstraat" becomes "Saint John" |
-| `bare_surname` | `surnames.py` | `global/common_words.txt`, `common_stems.txt`, famous surnames, the buurt's person-ness | **disabled.** Streets matched only to a Wikidata "family name"; an ordinary word becomes a local name, a famous surname the buurt backs becomes that person |
+| `bare_surname` | `surnames.py` | `global/famous_people.txt`, the buurt's naming theme | Streets matched only to a Wikidata "family name": a well-known surname, with any road word, that the buurt backs becomes that person; everything else is left |
 | `same_name_harmonise` | `audits.py` | other streets with the same name | the same name in several places with one reading and no buurt support for the outlier: the outlier takes the majority *kind*. A person majority is never harmonised by vote |
 | `person_consensus` | `audits.py` | the buurt's subthemes | unidentified person streets take the kind of person the buurt supports |
 | `theme_forced_name_fit` | `audits.py` | the street name, common words | a label whose only basis is the buurt theme must also be backed by the name (a species word, a title, a place); otherwise it becomes an ordinary compound word or a person by first-name pattern |
@@ -122,12 +122,12 @@ A correction that names a street not in the data is skipped, not an error. The f
 | File (`knowledge/global/`) | Used by | Format |
 |---|---|---|
 | `vocabulary.json` | `vocabulary` | named lists per theme (`APPLE`, `ART` name -> person, ...) |
-| `famous_people.txt` | `vocabulary` | `Street|kind|Person name` per line |
+| `famous_people.txt` | `vocabulary`, `bare_surname` | `Street|kind|Person name` per line |
 | `person_labels.json` | `vocabulary` | street -> [subcategory, person name] |
 | `species.txt`, `species_streets.txt` | `species` | `stem=English name\|Latin name`; `Street=English\|Latin\|stem` |
 | `directional_places.json` | `directional_road` | `places` (stem -> place), `foreign` (places abroad), `also_directional` |
 | `place_match_corrections.json` | `wikidata_place_review` | `not_a_place`, `named_places` |
-| `common_words.txt`, `common_stems.txt`, `common_compounds.txt` | `bare_surname`, `theme_forced_name_fit` | one word or name per line; names made only of these are ordinary compounds, not namesakes |
+| `common_words.txt`, `common_stems.txt`, `common_compounds.txt` | `theme_forced_name_fit` | one word or name per line; names made only of these are ordinary compounds, not namesakes |
 | `rule_exclusions.json` | `run.py` | rule -> {street: reason} |
 | `wrong_namesakes.json` | `wrong_namesake` | street name without road word -> wrong labels and the reviewed answer |
 | `rules_status.json` | `run.py` | `disabled`: rule -> dated reason |

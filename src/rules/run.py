@@ -117,7 +117,7 @@ RULES = {
     "titles": (rule_titles, "Burgemeester/Pastoor/first-name patterns -> an unidentified person"),
     "town_hall": (town_hall.propose, "Raadhuis streets -> named for the town hall, tier 3 (also replaces the German label Rathaus)"),
     "species": (rule_species, "generic plant/animal description -> the actual species"),
-    "bare_surname": (surnames.resolve, "Wikidata family-name-only matches, resolved with the buurt's naming theme"),
+    "bare_surname": (surnames.resolve, "Wikidata family-name-only matches on a well-known surname the buurt backs -> that person"),
     "same_name_harmonise": (audits.harmonise_same_name, "same name, different class, no buurt support -> the majority class"),
     "person_consensus": (audits.person_consensus, "unidentified person streets take the kind of person the buurt supports"),
     "theme_forced_name_fit": (audits.theme_forced, "labels forced by a buurt theme need support from the name itself"),

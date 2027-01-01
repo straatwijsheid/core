@@ -1,17 +1,14 @@
 """Streets matched only to a Wikidata 'family name' entry (person / unspecified_individual).
 
 Wikidata has family-name entries for ordinary words (Molen, Park, Heuvel), so that match alone is
-no evidence of a person. Each such street is resolved by: is it an ordinary word (-> local name);
-is it a recognised famous surname whose street's buurt backs that kind of person (-> named person);
-otherwise does the buurt's person-ness decide (-> kind of person / local name / left alone)."""
+no evidence of a person. A person is named only when the surname is on the list of well-known ones
+(global/famous_people.txt, with any road word) and the buurt backs that kind of person. Everything
+else is left as it is: ordinary words are listed by name in global/not_surnames.txt."""
 from __future__ import annotations
 
 import collections
-import re
 
-from .base import GLOBAL, Context, Override, local_name, person, read_lines
-from .compound import is_compound, SURNAME_PREFIX
-from .evidence import TRUSTED
+from .base import GLOBAL, Context, Override, core, read_lines
 
 RULE = "bare_surname"
 KIND = {"mus": "musician_composer", "wri": "writer_poet", "art": "artist_visual", "pol": "politician_statesman", "mon": "monarch_statesman",
@@ -19,9 +16,6 @@ KIND = {"mus": "musician_composer", "wri": "writer_poet", "art": "artist_visual"
         "arc": "architect_or_historian", "law": "legal_scholar", "rel": "religious"}
 # politicians, soldiers and admirals share a naming theme (war leaders, statesmen): support is counted across the group
 GROUP = {"politician_statesman": "leaders", "military": "leaders", "military_naval_or_politician": "leaders"}
-NOT_COMMON = {"Bosboomstraat", "Dijksterhuisstraat", "Kesselsstraat", "Koebergstraat", "Ringersweg", "Poelsstraat", "Sester", "Heiberg", "Velder",
-              "Noordenbos", "Geerde", "Heikestraat", "Stulp", "Spadestraat"}   # look like compounds but are surnames
-SPURIOUS = "Ordinary Dutch word, not a surname (the Wikidata 'family name' match was spurious); no namesake identified"
 
 
 def _grp(sub):
@@ -36,8 +30,17 @@ def famous() -> dict:
     return out
 
 
-def common_words() -> set:
-    return set(read_lines(GLOBAL / "common_words.txt")) | (set(read_lines(GLOBAL / "common_compounds.txt")) - NOT_COMMON)
+def lookup(listed: dict):
+    """street -> (kind, person) or None: the listed name itself, else the same surname with another road word (Tromplaan -> Trompstraat).
+    A surname the list gives to two different people is only matched on the listed names."""
+    by_core = collections.defaultdict(set)
+    for street, entry in listed.items():
+        by_core[core(street).lower()].add(entry)
+
+    def find(street):
+        entries = by_core.get(core(street).lower(), set())
+        return listed.get(street) or (next(iter(entries)) if len(entries) == 1 else None)
+    return find
 
 
 def is_target(row) -> bool:
@@ -46,36 +49,21 @@ def is_target(row) -> bool:
 
 def _context(ctx: Context, row):
     nb = [y for y in ctx.neighbours(row) if y["source"] != "wikidata_surname_only"]
-    n = len(nb)
-    p = sum(1 for y in nb if y["category"] == "person")
-    kinds = collections.Counter(y["subcategory"] for y in nb if y["category"] == "person" and y.get("subcategory") not in ("other", "unspecified_individual"))
-    return n, (p / n if n else None), kinds
+    return collections.Counter(y["subcategory"] for y in nb if y["category"] == "person" and y.get("subcategory") not in ("other", "unspecified_individual"))
 
 
 def resolve(ctx: Context) -> list[Override]:
-    fam, common = famous(), common_words() - set(famous())
-    targets = [r for r in ctx.final if is_target(r)]
+    find = lookup(famous())
+    found = [(r, find(r["street"])) for r in ctx.final if is_target(r)]
+    found = [(r, e) for r, e in found if e]
     # recognised surnames in one buurt back each other (Dongen's Hoge Akker: Aalto, Berlage, Gropius, Horta... all architects)
-    mutual = collections.Counter((ctx.buurt(r), _grp(fam[r["street"]][0])) for r in targets if r["street"] in fam)
+    mutual = collections.Counter((ctx.buurt(r), _grp(sub)) for r, (sub, _) in found)
     out = []
-    for r in targets:
-        g, s = r["gemeente_code"], r["street"]
-        if (s in common or (is_compound(s) and s not in NOT_COMMON and not SURNAME_PREFIX.match(s))) and s not in fam:
-            out.append(local_name(g, s, SPURIOUS, RULE))
-            continue
-        n, share, kinds = _context(ctx, r)
+    for r, (sub, label) in found:
         buurt = ctx.buurt(r)
-        if s in fam:
-            sub, label = fam[s]
-            support = sum(v for k, v in kinds.items() if _grp(k) == _grp(sub)) + mutual[(buurt, _grp(sub))] - 1
-            if support >= 2:
-                out.append(Override(g, s, "person", sub, label, f"Identified from the name; the buurt '{buurt[1]}' has {support} other streets named after the same kind of person",
-                                    0.5, notes="Buurt-theme supported classification", rule=RULE))
-            continue
-        if n >= 4 and share is not None and share >= 0.6 and kinds and kinds.most_common(1)[0][1] >= 2:
-            sub = kinds.most_common(1)[0][0]
-            out.append(Override(g, s, "person", sub, None, f"Probably named after a person; kind inferred from the buurt '{buurt[1]}', where {kinds[sub]} other streets are named after the same kind of person",
-                                0.3, notes="Kind of person inferred from buurt theme; individual not identified", rule=RULE))
-        elif n >= 4 and share is not None and share < 0.3 and not re.match(r"^(van|von|de la|ten|ter|te|de)\b", s, re.I):
-            out.append(local_name(g, s, "Single word in a buurt where few streets are named after people; likely a place/field name rather than a surname; no namesake identified", RULE))
+        support = sum(v for k, v in _context(ctx, r).items() if _grp(k) == _grp(sub)) + mutual[(buurt, _grp(sub))] - 1
+        if support >= 2:
+            out.append(Override(r["gemeente_code"], r["street"], "person", sub, label,
+                                f"Identified from the name; the buurt '{buurt[1]}' has {support} other streets named after the same kind of person",
+                                0.5, notes="Buurt-theme supported classification", rule=RULE))
     return out

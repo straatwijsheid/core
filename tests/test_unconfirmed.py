@@ -42,6 +42,13 @@ def test_no_rival_stands():
     assert assess([street()], [CHOSEN, family, elsewhere, road]) is None
 
 
+def test_things_named_after_a_person_are_no_rivals():
+    made_since = [item("Q8", "Beatrix", "public artwork", p31=("Q179700",)), item("Q9", "Beatrix", "tram stop", p31=("Q2175765",))]
+    assert assess([street()], [CHOSEN, *made_since]) is None
+    town = item("Q10", "Beatrix", "village", p31=("Q532",))
+    assert assess([street()], [dict(town, qid="Q1", description="countess"), *made_since])          # only when the answer is a person
+
+
 def test_an_alias_makes_a_rival():
     queen = item("Q6", "Beatrix of the Netherlands", "queen", wikis=2, names=["Beatrix of the Netherlands", "Beatrix"])
     queen["match"] = "Beatrix"

@@ -195,12 +195,41 @@ STATS_SCHEMA = 1                       # the shape of data/stats/v1/: the same r
 WAY_CLASSES = ("street", "path", "planned")
 
 
-def stats_file(rows, entries: list[dict], provenance: dict) -> dict:
+FRYSLAN = "Fryslân"   # the one province where Frisian texts are expected
+
+
+def text_counts(streets, themed, entries: list[dict]) -> tuple[dict, dict]:
+    """How much of the long-form text exists in each language: ({gemeente id: counts}, distinct street descriptions).
+
+    `streets`: one (gemeente id, tier, {language: description}) per street; only identified streets (tiers 1 and 2) count. `themed`: one
+    (gemeente id, {language: theme}) per buurt with a theme. A language is counted only where the text itself exists, never for the
+    fallback the map shows. The distinct descriptions are what a translator has left to do: many streets share one."""
+    counts = {e["id"]: {k: dict.fromkeys(localized.LANGUAGES, 0) for k in ("street_descriptions", "buurt_themes")} for e in entries}
+    fryslan = {e["id"] for e in entries if e["province"] == FRYSLAN}
+    # a translated text is one whose English is distinct and has that translation on some street
+    distinct = {"all": {l: set() for l in ("en", "nl")}, "fryslan": {l: set() for l in ("en", "fy")}}
+    for gid, tier, texts in streets:
+        if tier not in (1, 2) or not texts.get(localized.DEFAULT):
+            continue
+        for lang in localized.LANGUAGES:
+            if texts.get(lang):
+                counts[gid]["street_descriptions"][lang] += 1
+                for scope, seen in distinct.items():
+                    if lang in seen and (scope == "all" or gid in fryslan):
+                        seen[lang].add(texts[localized.DEFAULT])
+    for gid, texts in themed:
+        for lang in localized.LANGUAGES:
+            if texts.get(localized.DEFAULT) and texts.get(lang):
+                counts[gid]["buurt_themes"][lang] += 1
+    return counts, {scope: {l: len(v) for l, v in seen.items()} for scope, seen in distinct.items()}
+
+
+def stats_file(rows, entries: list[dict], provenance: dict, descriptions=(), themed=()) -> dict:
     """The counts the website's statistics pages read, as the payload of data/stats/v1/gemeenten.json.
 
     `rows`: one (gemeente id, way class, evidence tier) per street. `entries`: as for `lookup_files`. Per gemeente and way class, the number of
     streets at each tier, 1 to 5. Counts, not shares: the website adds them up per province and for the country, and counts from different
-    dates can be added up when gemeenten merge.
+    dates can be added up when gemeenten merge. `descriptions` and `themed`: see `text_counts`.
     """
     counts = {e["id"]: {w: [0] * 5 for w in WAY_CLASSES} for e in entries}
     for gid, way, tier in rows:
@@ -208,18 +237,28 @@ def stats_file(rows, entries: list[dict], provenance: dict) -> dict:
         if way not in WAY_CLASSES or tier not in (1, 2, 3, 4, 5):
             raise ValueError(f"cannot count a street of {gid}: way class {way!r}, tier {tier!r}")
         counts[gid][way][tier - 1] += 1
+    texts, distinct = text_counts(descriptions, themed, entries)
     return {"schema": STATS_SCHEMA, **{k: provenance[k] for k in ("generated_at", "code", "knowledge")},
-            "gemeenten": [{"id": e["id"], "name": e["name"], "province": e["province"], "tiers": counts[e["id"]]}
+            "distinct_descriptions": distinct,
+            "gemeenten": [{"id": e["id"], "name": e["name"], "province": e["province"], "tiers": counts[e["id"]], "texts": texts[e["id"]]}
                           for e in sorted(entries, key=lambda e: (*_order(e["name"]), e["id"]))]}
 
 
-def write_stats(data_dir, streets, provenance: dict) -> None:
+def write_stats(data_dir, streets, buurten, themes, provenance: dict) -> None:
     """Writes data/stats/v1/gemeenten.json from the map's streets (as `load` returns them), so the counts are those of the map beside it.
     `provenance` dates the file: it says which build the counts describe."""
     ids = streets["gemeente_code"].str.lower()
     entries = [{"id": g.lower(), "name": gemeenten.label_of(g), "province": gemeenten.province_of(g)} for g in streets["gemeente_code"].unique()]
     way = streets["way_class"] if "way_class" in streets else [None] * len(streets)
-    payload = stats_file(zip(ids, way, (int(t) for t in streets["evidence_tier"])), entries, provenance)
+    tiers = [int(t) for t in streets["evidence_tier"]]
+    columns = {l: streets["entity_description" + ("" if l == localized.DEFAULT else f"_{l}")] for l in localized.LANGUAGES}
+    descriptions = ((gid, tier, {l: v for l, v in zip(columns, values) if isinstance(v, str)})
+                    for gid, tier, *values in zip(ids, tiers, *columns.values()))
+    shown = ((code, themes.get((code, name))) for code, name in zip(buurten["gemeente_code"], buurten["name"]))
+    on_map = {e["id"] for e in entries}   # a buurt of a gemeente without streets has nowhere to be counted
+    themed = ((code.lower(), {localized.DEFAULT: t["theme"], **localized.translations(t["theme"])}) for code, t in shown
+              if t and code.lower() in on_map)
+    payload = stats_file(zip(ids, way, tiers), entries, provenance, descriptions, themed)
     path = data_dir / "stats" / "v1" / "gemeenten.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")

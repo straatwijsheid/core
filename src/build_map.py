@@ -25,7 +25,7 @@ def main():
     default = gemeenten.known(DEFAULT_GEMEENTE)
     initial = [default.lower()] if default in gemeente_codes else [g.lower() for g in gemeente_codes]
     prov = provenance.write()
-    write_stats(config.OUTPUT / "data", streets, prov)     # the counts behind the website's statistics pages
+    write_stats(config.OUTPUT / "data", streets, buurten, themes, prov)     # the counts behind the website's statistics pages
     print(f"Wrote {map_gl.build(feats, bfeats, search, registry, render, initial, provenance.line(prov))}")
 
 

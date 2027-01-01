@@ -9,7 +9,7 @@ The code in this repository is MIT-licensed (see `LICENSE`). The data it process
 | OpenStreetMap | street names and geometries, `name:etymology` tags, nearby places, the map's basemap tiles | ODbL 1.0 | credit "© OpenStreetMap contributors"; derived databases stay under ODbL (see below) |
 | CBS / PDOK | buurt and wijk boundaries, province and gemeente outlines (CBS Wijk- en buurtkaart via PDOK) | CC-BY 4.0 | credit CBS / PDOK |
 | Gemeente Rotterdam, *Straatnamen dataset openbaar* ([street name database](https://rotterdam.maps.arcgis.com/apps/instant/basic/index.html?appid=1adc2c33f8ad42b78073c7ec3e81b8cb)) | who or what Rotterdam streets are named after: names, years and roles, summarised from its descriptions | CC-BY 4.0 | credit Gemeente Rotterdam |
-| Gemeente Amsterdam, [street register](https://api.data.amsterdam.nl/v1/bag/openbareruimtes/) (BAG, *openbare ruimtes*) | who some Amsterdam streets are named after, summarised in our own words | see the register | credit Gemeente Amsterdam |
+| Gemeente Amsterdam, street register in the BAG ([*openbare ruimtes*](https://api.data.amsterdam.nl/v1/bag/openbareruimtes/)) | who or what Amsterdam streets are named after: the register's own Dutch descriptions, shortened, and our English translations | CC0 1.0 | none required; we credit Gemeente Amsterdam |
 | Wikidata | items, labels, descriptions (street-name matching, items referenced by OSM etymology tags) | CC0 1.0 | none (credit appreciated) |
 
 We use no Wikipedia text, Commons media or other CC-BY-SA material. Keep it that way: it would change the terms of everything below.
@@ -20,7 +20,7 @@ The map footer carries this line, with the build date and the code, knowledge an
 
 > Data © OpenStreetMap contributors (ODbL), CBS/PDOK (CC-BY 4.0), Wikidata (CC0).
 
-A gemeente whose own data we use is added to it while that gemeente's streets or buurt colours are on screen: Gemeente Rotterdam (CC-BY 4.0), Gemeente Amsterdam. The line ends with a link to this page.
+A gemeente whose own data we use is added to it while that gemeente's streets or buurt colours are on screen: Gemeente Rotterdam (CC-BY 4.0), Gemeente Amsterdam (CC0). The line ends with a link to this page.
 
 Keep the line (or an equivalent) when you reuse a map, an export or a screenshot, with the credit of every gemeente whose data is in what you reuse.
 

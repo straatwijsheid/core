@@ -26,7 +26,7 @@ BANNER = ('<div style="position:fixed;top:45%;right:0;z-index:99;background:#fef
           'font:12px system-ui,sans-serif;padding:3px 8px"><b>Pre-production.</b> Not the live map.</div>')
 NOTES = """A candidate of the tiled map (straatwijsheid/core#45). Pre-production only.
 
-Data: © OpenStreetMap contributors (ODbL), CBS/PDOK (CC-BY 4.0), Gemeente Rotterdam (CC-BY 4.0), Gemeente Amsterdam, Wikidata (CC0); see https://github.com/straatwijsheid/core/blob/main/NOTICE.md"""
+Data: © OpenStreetMap contributors (ODbL), CBS/PDOK (CC-BY 4.0), Gemeente Rotterdam (CC-BY 4.0), Gemeente Amsterdam (CC0), Wikidata (CC0); see https://github.com/straatwijsheid/core/blob/main/NOTICE.md"""
 
 
 def mark(html: str) -> str:

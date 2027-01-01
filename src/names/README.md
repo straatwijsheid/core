@@ -46,7 +46,6 @@ resolver; labels match only ~74%.
 
 ## Next
 
-* Use the resolver as the engine for new gemeenten (seed with Wikidata, resolve the rest, send `ambiguous` to review).
 * Add independent evidence per candidate (web search results, OSM tags such as `wikidata=*`/`name:etymology` on the street itself).
 * Fold subcategory families (local_landmark vs local_landscape_feature) so near-synonyms do not split a name's mass.
 

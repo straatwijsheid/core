@@ -272,7 +272,7 @@ How a classification was reached, in `streets_final.json` and the override layer
 | `title_heuristic` | The name starts with a person title (Burgemeester, Pastoor...): a person, not identified (tier 3). |
 | `claude_knowledge` | A classification from general knowledge: the first-wave hand and language-model classifications, and the rules' own output, which `derived_by_rule` marks (tier 2 when it names a specific namesake, tier 3 or 4 for kinds). |
 | `web_search` | Individually researched with a web source (tier 1). |
-| `gemeente_data` | Taken from the gemeente's own published street name data, linked in `source_url` (tier 1); so far Rotterdam (CC-BY), Amsterdam (CC0) and Leeuwarden (no licence stated). |
+| `gemeente_data` | Taken from the gemeente's own published street name data, linked in `source_url` (tier 1); so far Rotterdam (CC-BY), Amsterdam (CC0), Leeuwarden (no licence stated) and The Hague (Haags Gemeentearchief; no licence named for the database). |
 | `osm_etymology` | OpenStreetMap's `name:etymology:wikidata` (or the street's own Wikidata item) names the namesake (tier 1). |
 | `osm_place` | Named like a hamlet, neighbourhood, stream, lake or park within 1 km (OpenStreetMap): a local name; the feature shows the place exists, not that the street is named for it. For a hamlet this reading also replaces other readings of the name. |
 

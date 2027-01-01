@@ -47,8 +47,8 @@ def panel_markup(registry: list[dict], initial: list[str]) -> str:
     switches (each opened on request), and the card a tap shows on a buurt that is not shown."""
     rows = "".join(
         f'''<div class="gm-row"><label><input type="checkbox" class="gm-check" autocomplete="off" data-g="{g["id"]}"{" checked" if g["id"] in initial else ""}>
-        {escape(g["name"], quote=False)} <span class="gm-count" data-g="{g["id"]}">{g["streets"]:,} streets</span></label>
-        <a href="#" class="gm-only" data-g="{g["id"]}">only</a></div>'''
+        {escape(g["name"], quote=False)} <span class="gm-count" data-g="{g["id"]}" data-i18n="list.count" data-n="{g["streets"]}">{g["streets"]:,} streets</span></label>
+        <a href="#" class="gm-only" data-g="{g["id"]}" data-i18n="list.only">only</a></div>'''
         for g in registry
     )
     return template("panel.html").replace("__SITE_URL__", SITE_URL).replace("__COUNT__", str(len(registry))).replace("__ROWS__", rows)
@@ -57,7 +57,7 @@ def panel_markup(registry: list[dict], initial: list[str]) -> str:
 def legend() -> str:
     def subgroup_rows(category):
         return "".join(
-            f'<div class="sw-sub"><span style="color:{color};">&#9632;</span> {label}</div>'
+            f'<div class="sw-sub"><span style="color:{color};">&#9632;</span> <span data-i18n="sub.{escape(label)}">{label}</span></div>'
             for label, color, _ in SUBGROUPS[category]
         )
 

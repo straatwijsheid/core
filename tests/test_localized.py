@@ -1,4 +1,4 @@
-"""Text in several languages: English required, Dutch and Frisian optional, English the fallback; translations survive a layer round trip."""
+"""Text in several languages: English required; Dutch falls back to English, Frisian to Dutch then English; translations survive a layer round trip."""
 import copy
 import json
 
@@ -6,7 +6,8 @@ import _fixture  # noqa: F401  (puts src/ on the path and points at the fixture 
 import localized as L
 
 v = L.load({"en": "Seafarers", "nl": "Zeevaarders"})
-assert v == "Seafarers" and L.pick(v) == "Seafarers" and L.pick(v, "nl") == "Zeevaarders" and L.pick(v, "fy") == "Seafarers"
+assert v == "Seafarers" and L.pick(v) == "Seafarers" and L.pick(v, "nl") == "Zeevaarders" and L.pick(v, "fy") == "Zeevaarders"
+assert L.pick(L.load({"en": "a", "fy": "c"}), "fy") == "c" and L.pick(L.load({"en": "a", "fy": "c"}), "nl") == "a"
 assert L.load("plain") == "plain" and L.load(None) is None
 assert L.dump(v) == {"en": "Seafarers", "nl": "Zeevaarders"} and L.dump("x") == {"en": "x"} and L.dump(None) is None
 assert L.translations(copy.deepcopy(v)) == {"nl": "Zeevaarders"}

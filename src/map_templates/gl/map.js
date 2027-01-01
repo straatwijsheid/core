@@ -1,15 +1,39 @@
 // The map's script (core#45). The card, the lists and the tap card are panel.html; popup.js (inlined above) writes the tooltip and
-// popup text of a street.
+// popup text of a street, and i18n.js picks the language.
 import * as maplibregl from "./assets/vendor/maplibre-gl.mjs";
 
 const R = JSON.parse(document.getElementById("sw-settings").textContent), G = R.gemeenten;
+// ---- language (core#140) ---------------------------------------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+// reading window.localStorage itself throws when the browser blocks storage
+const store = (() => { try { return window.localStorage; } catch { return null; } })();
+const I = swI18n(R.strings, swLanguage(params.get("lang"), store && store.getItem("sw-lang"), navigator.languages));
+// the static markup: data-i18n is an element's text, data-i18n-attr "attribute:key" pairs, data-n the {n} in it
+function translatePage() {
+  document.documentElement.lang = I.lang;
+  document.title = `Straatwijsheid: ${I.t("tagline")}`;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    el.textContent = I.t(el.dataset.i18n, el.dataset.n ? {n: I.num(el.dataset.n)} : undefined);
+  });
+  document.querySelectorAll("[data-i18n-attr]").forEach(el => el.dataset.i18nAttr.split(",").forEach(pair => {
+    const [attribute, key] = pair.split(":");
+    el.setAttribute(attribute, I.t(key));
+  }));
+  document.querySelectorAll("#sw-lang button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === I.lang)));
+}
+translatePage();
 // without WebGL2 there is no map: say so rather than leave an empty page
+function $nomap() {
+  const p = document.getElementById("sw-nomap"), a = document.createElement("a");
+  a.href = "https://straatwijsheid.nl/"; a.textContent = "straatwijsheid.nl";
+  p.append(I.t("error.noMap") + " ", a);
+}
 if (!document.createElement("canvas").getContext("webgl2")) {
-  document.body.innerHTML = '<p id="sw-nomap">This browser cannot draw the map (it needs WebGL2, which may be switched off). ' +
-    'More about the project: <a href="https://straatwijsheid.nl/">straatwijsheid.nl</a>.</p>';
+  document.body.innerHTML = '<p id="sw-nomap"></p>';
+  $nomap();
   throw new Error("no WebGL2");
 }
-const P = swPopup(G, R), esc = P.esc, tpl = P.tpl;
+const P = swPopup(G, R, I), esc = P.esc, tpl = P.tpl;
 const byId = id => G.find(g => g.id === id);
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
@@ -19,10 +43,10 @@ const pm = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", pm.tile);
 const tilesUrl = new URL(R.archive, location.href).href;
 
-function showError(text) {
-  const box = $("sw-error");
+function showError(key) {
+  const box = $("sw-error"), text = $("sw-error-text");
   if (!box.hidden) return;                       // the first message stands: it is the more specific one
-  if (text) $("sw-error-text").textContent = text;
+  if (key) { text.dataset.i18n = key; text.textContent = I.t(key); }
   box.hidden = false;
 }
 // The archive is read with our own range requests, not the library's FetchSource: that one compares ETags, and the host's cache
@@ -53,7 +77,7 @@ pm.add(new pmtiles.PMTiles({
     const r = await readRange(tilesUrl, `bytes=${offset}-${offset + length - 1}`, signal);
     if (r.status !== 206) throw new Error(`street data: HTTP ${r.status}`);
     if (r.total !== R.archiveBytes) {
-      showError("The map has been updated since this page was loaded.");
+      showError("error.updated");
       throw new Error("street data: a different build");
     }
     return {data: r.data};
@@ -61,7 +85,6 @@ pm.add(new pmtiles.PMTiles({
 }));
 
 // ---- what is shown ---------------------------------------------------------------------------------------------------
-const params = new URLSearchParams(location.search);
 const asked = (params.get("g") || "").toLowerCase().split(",").filter(byId);          // unknown ids are ignored
 const on = {};
 G.forEach(g => { on[g.id] = (asked.length ? asked : R.initial).includes(g.id); });
@@ -112,10 +135,21 @@ map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
 // ?embed=1 is for a page that shows the map in a frame. MapLibre cleans the attribution's HTML (an id does not survive), so the
 // link is found again by its text.
-const EMBED = params.get("embed") === "1", FULL_MAP = "Open full map";
-map.addControl(new maplibregl.AttributionControl({compact: false,
-  customAttribution: EMBED ? `<a href="${esc(location.pathname)}" target="_blank" rel="noopener">${FULL_MAP}</a>` : undefined}), "bottom-right");
-map.addControl(new maplibregl.NavigationControl({showCompass: false}), "bottom-right");
+const EMBED = params.get("embed") === "1";
+// the controls carry words, so a language switch makes them anew (in this order: the zoom buttons sit above the credit)
+let controls = [];
+function addControls() {
+  controls.forEach(c => map.removeControl(c));
+  const zoom = new maplibregl.NavigationControl({showCompass: false});
+  controls = [new maplibregl.AttributionControl({compact: false, customAttribution:
+    EMBED ? `<a href="${esc(location.pathname)}" target="_blank" rel="noopener">${esc(I.t("map.openFull"))}</a>` : undefined}), zoom];
+  controls.forEach(c => map.addControl(c, "bottom-right"));
+  for (const [selector, key] of [[".maplibregl-ctrl-zoom-in", "map.zoomIn"], [".maplibregl-ctrl-zoom-out", "map.zoomOut"]]) {
+    const button = map.getContainer().querySelector(selector);
+    if (button) { button.title = I.t(key); button.setAttribute("aria-label", I.t(key)); }
+  }
+}
+addControls();
 // never an empty map without a word: say so when the street data fails (basemap tile failures are left alone)
 map.on("error", e => {
   console.error(e.error || e);
@@ -185,11 +219,11 @@ function renderChips() {
   selected().forEach(g => { if (!recent.includes(g.id)) recent.push(g.id); });
   const shown = recent.slice(-CHIPS), more = recent.length - shown.length;
   let html = shown.map(id => {
-    const name = esc(byId(id).name);
-    return `<button type="button" class="sw-chip" data-g="${esc(id)}" aria-label="Remove ${name}" title="Remove ${name}">${name} <span aria-hidden="true">✕</span></button>`;
+    const name = esc(byId(id).name), remove = esc(I.t("chips.remove", {name: byId(id).name}));
+    return `<button type="button" class="sw-chip" data-g="${esc(id)}" aria-label="${remove}" title="${remove}">${name} <span aria-hidden="true">✕</span></button>`;
   }).join("");
-  if (more > 0) html += `<button type="button" class="sw-chip sw-chip-more" data-more="1">+${Number(more)} more</button>`;
-  if (!recent.length) html = '<span class="sw-muted">No gemeente shown</span>';
+  if (more > 0) html += `<button type="button" class="sw-chip sw-chip-more" data-more="1">${esc(I.t("chips.more", {n: Number(more)}))}</button>`;
+  if (!recent.length) html = `<span class="sw-muted">${esc(I.t("chips.none"))}</span>`;
   const box = $("gm-chips");
   if (box.innerHTML !== html) box.innerHTML = html;
 }
@@ -233,16 +267,16 @@ all(".gm-only").forEach(a => a.addEventListener("click", e => {
 all(".ly-check").forEach(c => c.addEventListener("change", () => { layers[c.dataset.l] = c.checked; apply(false); }));
 
 // ---- the tap card: what a buurt of a gemeente that is not shown is, and the button that shows it ----------------------
-let tapped = null;
+let tapped = null, tappedBuurt = null;
 const tap = $("sw-tap");
-const noTheme = p => p.o ? "No naming theme (no named streets here)." : "Naming theme not yet analysed.";
+const noTheme = p => I.t(p.o ? "buurt.noStreets" : "buurt.notAnalysed");
 function showTap(p) {
   const g = byId(p.gm);
-  closePanels(); tapped = p.gm;
+  closePanels(); tapped = p.gm; tappedBuurt = p;
   tap.querySelector(".sw-tap-name b").textContent = p.n;
   tap.querySelector(".sw-tap-name span").textContent = g.name;
-  tap.querySelector(".sw-tap-text").textContent = p.t !== undefined ? p.t : noTheme(p);
-  $("sw-tap-add").textContent = `Show the ${g.streets.toLocaleString("en")} streets of ${g.name}`;
+  tap.querySelector(".sw-tap-text").textContent = p.t !== undefined ? I.pick(p, "t") : noTheme(p);
+  $("sw-tap-add").textContent = I.t("tap.show", {n: I.num(g.streets), gemeente: g.name});
   tap.hidden = false; document.body.classList.add("sw-tapping");
 }
 function closeTap() { tap.hidden = true; tapped = null; document.body.classList.remove("sw-tapping"); }
@@ -271,13 +305,14 @@ function buurtAt(point) {
 const asStreet = f => ({properties: {...f.properties, g: f.properties.gm}});       // popup.js knows a street's gemeente as `g`
 
 const tip = new maplibregl.Popup({closeButton: false, closeOnClick: false, focusAfterOpen: false, className: "street-tip", maxWidth: "340px", offset: 10});
-let popup = null;
+let popup = null, popupHtml = null;        // popupHtml writes the open popup again, for a language switch
 function closePopup() { if (popup) { popup.remove(); popup = null; } }
 // A popup opens upwards, and the map then moves just far enough to show all of it, clear of the card.
 // (Left to choose its own side, MapLibre keeps inside the map but not out from under the card.)
 function openPopup(at, html) {
   closePopup(); tip.remove();
-  popup = new maplibregl.Popup({maxWidth: "320px", focusAfterOpen: false, anchor: "bottom"}).setLngLat(at).setHTML(html).addTo(map);
+  popupHtml = html;
+  popup = new maplibregl.Popup({maxWidth: "320px", focusAfterOpen: false, anchor: "bottom"}).setLngLat(at).setHTML(html()).addTo(map);
   keepInView(popup);
 }
 function keepInView(p) {
@@ -294,9 +329,9 @@ function keepInView(p) {
   if (dx || dy) map.panBy([-dx, -dy], {duration: 250});
 }
 function buurtTip(p) {
-  const text = p.t !== undefined ? `${esc(p.n)}: ${esc(p.t)}`
-    : `${esc(p.n)} (${esc(p.w)}): ${p.o ? "no theme assigned (no named streets here)" : "naming theme not yet analyzed"}`;
-  return on[p.gm] ? text : `${text}<br><small>Click to also show the streets of ${esc(byId(p.gm).name)}</small>`;
+  const text = p.t !== undefined ? `${esc(p.n)}: ${esc(I.pick(p, "t"))}`
+    : `${esc(p.n)} (${esc(p.w)}): ${esc(I.t(p.o ? "buurt.tipNoStreets" : "buurt.tipNotAnalysed"))}`;
+  return on[p.gm] ? text : `${text}<br><small>${esc(I.t("buurt.clickToShow", {gemeente: byId(p.gm).name}))}</small>`;
 }
 map.getCanvasContainer().addEventListener("pointerdown", e => { pointer = e.pointerType || pointer; }, true);
 map.on("mousemove", e => {
@@ -312,12 +347,12 @@ map.on("movestart", () => tip.remove());
 map.on("click", e => {
   chosen++; closePanels(); closeTap(); tip.remove(); clearFound();
   const street = streetAt(e.point);
-  if (street) return openPopup(e.lngLat, tpl(asStreet(street)));
+  if (street) return openPopup(e.lngLat, () => tpl(asStreet(street)));
   closePopup();
   const p = buurtAt(e.point);
   if (!p) return;
   if (on[p.gm] === false) return pointer === "mouse" ? addGemeente(p.gm) : showTap(p);
-  if (p.t !== undefined) openPopup(e.lngLat, `<b>${esc(p.n)}</b> (${esc(p.w)})<br>${esc(p.t)}<br>confidence: ${esc(p.f)}`);
+  if (p.t !== undefined) openPopup(e.lngLat, () => `<b>${esc(p.n)}</b> (${esc(p.w)})<br>${esc(I.pick(p, "t"))}<br>${esc(I.t("popup.confidence"))}: ${esc(p.f)}`);
 });
 
 // ---- search: gemeente (from the settings), buurt and street -------------------------------------------------------------
@@ -325,7 +360,7 @@ map.on("click", e => {
 // A row is {name, g, i (its place in that gemeente's file), way, f (folded name)}.
 let index = null, indexLoading = false, hits = [], act = -1;
 const qbox = $("gm-q"), results = $("gm-results");
-const note = text => { results.innerHTML = `<div class="gm-none">${text}</div>`; hint(); };
+const note = key => { results.innerHTML = `<div class="gm-none">${esc(I.t(key))}</div>`; hint(); };
 async function loadSearch() {
   if (index || indexLoading) return;
   indexLoading = true;
@@ -342,7 +377,7 @@ async function loadSearch() {
     runSearch();
   } catch (e) {
     console.error(e);
-    note("search index failed to load");
+    note("search.failed");
   }
   indexLoading = false;                           // after a failure the next keystroke tries again
 }
@@ -367,21 +402,21 @@ function boxes(g) {
   }
   return boxFiles[g];
 }
-const where = r => `<small>${esc(byId(r.g).name)}${r.way === "p" ? ", path" : r.way === "c" ? ", under construction" : ""}</small>`;
+const where = r => `<small>${esc(byId(r.g).name)}${r.way === "p" ? `, ${esc(I.t("way.path"))}` : r.way === "c" ? `, ${esc(I.t("way.planned"))}` : ""}</small>`;
 function runSearch() {
   const q = fold(qbox.value.trim());
   hits = []; act = -1;
   if (q.length < 2) { results.innerHTML = ""; return hint(); }
-  if (!index) { note("loading…"); return loadSearch(); }
+  if (!index) { note("search.loading"); return loadSearch(); }
   for (const g of find(G, q, 5, g => fold(g.name))) hits.push({kind: "Gemeente", label: esc(g.name), g: g.id, bounds: boundsOf([g])});
   for (const r of find(index.b, q, 8, r => r.f)) hits.push({kind: "Buurt", label: `${esc(r.name)} ${where(r)}`, g: r.g, i: r.i});
   for (const r of find(index.s, q, 12, r => r.f)) hits.push({kind: "Street", label: `${esc(r.name)} ${where(r)}`, g: r.g, i: r.i, name: r.name, way: r.way});
   let html = "", last = "";
   hits.forEach((x, i) => {
-    if (x.kind !== last) { html += `<div class="gm-grp">${x.kind}</div>`; last = x.kind; }
+    if (x.kind !== last) { html += `<div class="gm-grp">${esc(I.t(`search.${x.kind.toLowerCase()}`))}</div>`; last = x.kind; }
     html += `<div class="gm-hit" data-i="${i}">${x.label}</div>`;
   });
-  if (!html) return note("nothing found");
+  if (!html) return note("search.none");
   results.innerHTML = html;
   hint();                                         // on a phone the hint sits under the card, which just changed height
 }
@@ -400,7 +435,7 @@ function showFound(x) {
     const f = map.querySourceFeatures("sw", {sourceLayer: "streets", filter})[0];
     if (!f) return;
     map.off("render", waiting); waiting = null;
-    openPopup(at, tpl(asStreet(f)));
+    openPopup(at, () => tpl(asStreet(f)));
   };
   map.on("render", waiting);
   map.triggerRepaint();
@@ -419,7 +454,7 @@ async function go(x) {
       b = places[x.kind === "Street" ? "s" : "b"][x.i];
     } catch (e) {
       console.error(e);
-      if (mine === chosen) note("search index failed to load");
+      if (mine === chosen) note("search.failed");
       return;
     }
     if (mine !== chosen) return;
@@ -468,13 +503,46 @@ if (EMBED) {
   $("sw-home").target = "_blank";                 // not inside the frame
   map.getContainer().addEventListener("click", e => {       // the full map opens with the same gemeenten
     const a = e.target.closest(".maplibregl-ctrl-attrib a");
-    if (a && a.textContent === FULL_MAP) a.href = location.pathname + (recent.length ? "?g=" + recent.join(",") : "");
+    if (a && a.textContent === I.t("map.openFull"))
+      a.href = `${location.pathname}?${recent.length ? `g=${recent.join(",")}&` : ""}lang=${I.lang}`;
   }, true);
 }
 
+// ---- the language selector -------------------------------------------------------------------------------------------
+// in a frame whose page says which language (?embed=1&lang=nl), that page has the selector
+if (EMBED && SW_LANGS.includes(params.get("lang"))) $("sw-lang").hidden = true;
+const credits = () => { const foot = document.querySelector(".sw-foot"); if (foot) $("sw-credits").textContent = foot.textContent; };
+function setLanguage(lang) {
+  I.lang = lang;
+  try { if (store) store.setItem("sw-lang", lang); } catch (e) { console.warn(`language not saved: ${e.message}`); }
+  if (params.has("lang")) {                     // or a reload would go back to the address's language
+    const address = new URL(location.href);
+    address.searchParams.set("lang", lang);
+    history.replaceState(history.state, "", address);
+  }
+  translatePage();
+  legendDetail(false);
+  addControls();
+  renderChips();
+  if (!tap.hidden) showTap(tappedBuurt);
+  if (popup) popup.setHTML(popupHtml());
+  tip.remove();
+  if (results.innerHTML) runSearch();
+  hint();
+}
+all("#sw-lang button").forEach(b => b.addEventListener("click", () => setLanguage(b.dataset.lang)));
+function legendDetail(flip) {
+  const detail = $("legend-detail"), button = $("legend-toggle");
+  if (flip) detail.style.display = detail.style.display === "none" ? "block" : "none";
+  const open = detail.style.display !== "none";
+  button.dataset.i18n = open ? "legend.hideDetail" : "legend.showDetail";
+  button.textContent = I.t(button.dataset.i18n);
+  button.setAttribute("aria-expanded", String(open));
+}
+$("legend-toggle").addEventListener("click", () => legendDetail(true));
+
 // ---- start -----------------------------------------------------------------------------------------------------------
-const foot = document.querySelector(".sw-foot");
-if (foot) $("sw-credits").textContent = foot.textContent;
+credits();
 sync();
 all(".ly-check").forEach(c => { c.checked = layers[c.dataset.l]; });
 renderChips();

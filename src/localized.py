@@ -1,5 +1,5 @@
 """Long-form text in several languages. In knowledge files such a field is an object keyed by language, {"en": ..., "nl": ..., "fy": ...}:
-English is required, Dutch and Frisian are optional and fall back to it. A plain string is read as English.
+English is required. Dutch and Frisian are optional: Dutch falls back to English, Frisian to Dutch and then English. A plain string is read as English.
 
 In memory the value is a `Text`: the English string, which also remembers the translations, so code that only handles English needs no change and a
 rule that copies a description copies its translations with it. Any string operation (slicing, adding) returns a plain str without them, which is
@@ -10,7 +10,7 @@ from __future__ import annotations
 DEFAULT = "en"
 OPTIONAL = ("nl", "fy")
 LANGUAGES = (DEFAULT, *OPTIONAL)
-FALLBACK = {"nl": (DEFAULT,), "fy": (DEFAULT,)}     # the one place that says what a missing translation falls back to
+FALLBACK = {"nl": (DEFAULT,), "fy": ("nl", DEFAULT)}   # what a missing translation falls back to (the map: map_templates/i18n.js)
 
 
 class Text(str):

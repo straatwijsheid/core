@@ -1,41 +1,31 @@
 
-    <div id="legend-box" class="sw-pop" role="dialog" aria-label="Legend" hidden>
-      <div class="sw-pop-head"><b>Street naming category</b><button type="button" class="sw-close">Close</button></div>
+    <div id="legend-box" class="sw-pop" role="dialog" aria-label="Legend" data-i18n-attr="aria-label:panel.legend" hidden>
+      <div class="sw-pop-head"><b data-i18n="legend.title">Street naming category</b><button type="button" class="sw-close" data-i18n="panel.close">Close</button></div>
       <div class="sw-pop-body">
-      <div class="sw-tagline">__TAGLINE__</div>
+      <div class="sw-tagline" data-i18n="tagline">__TAGLINE__</div>
       <div class="sw-kinds">
-        <span style="color:#2563eb;">&#9632;</span> Person<br>
-        <span style="color:#16a34a;">&#9632;</span> Place<br>
-        <span style="color:#ea580c;">&#9632;</span> Thing/concept<br>
-        <span style="color:#9ca3af;">&#9632;</span> No specific reference confirmed
+        <span style="color:#2563eb;">&#9632;</span> <span data-i18n="legend.person">Person</span><br>
+        <span style="color:#16a34a;">&#9632;</span> <span data-i18n="legend.place">Place</span><br>
+        <span style="color:#ea580c;">&#9632;</span> <span data-i18n="legend.thing">Thing/concept</span><br>
+        <span style="color:#9ca3af;">&#9632;</span> <span data-i18n="legend.none">No specific reference confirmed</span>
       </div>
+      <div class="sw-note" data-i18n="legend.colorNote">Color only shown when a specific namesake is confirmed (select a street for details). A buurt-theme guess with no confirmed individual reference is shown gray, even though its category may still be known.</div>
       <div class="sw-note">
-        Color only shown when a specific namesake is confirmed (select a street for details).
-        A buurt-theme guess with no confirmed individual reference is shown gray,
-        even though its category may still be known.
+        <b data-i18n="legend.tierTitle">Evidence tier</b>
+        <span data-i18n="legend.tiers">(shown in each street's tooltip): 1 identified, external evidence · 2 identified, unverified (from knowledge, or an automatic match that could mean someone else) · 3 kind known from the name · 4 kind inferred from the neighbourhood theme · 5 not identified: where the streets have no (known) name. Know one?</span>
+        <a href="__REVIEW_URL__" target="_blank" rel="noopener" data-i18n="legend.helpName">Help name them</a> <span data-i18n="legend.viaSheet">through a review sheet.</span>
       </div>
-      <div class="sw-note">
-        <b>Evidence tier</b> (shown in each street's tooltip): 1 identified, external evidence &middot;
-        2 identified, unverified (from knowledge, or an automatic match that could mean someone else) &middot; 3 kind known from the name &middot;
-        4 kind inferred from the neighbourhood theme &middot; 5 not identified: where the streets have no (known) name.
-        Know one? <a href="__REVIEW_URL__" target="_blank" rel="noopener">Help name them</a> through a review sheet.
-      </div>
-      <button id="legend-toggle" type="button" onclick="
-          var d = document.getElementById('legend-detail');
-          var expanded = d.style.display !== 'none';
-          d.style.display = expanded ? 'none' : 'block';
-          this.textContent = expanded ? 'show detail' : 'hide detail';
-        ">show detail</button>
+      <button id="legend-toggle" type="button" aria-expanded="false" data-i18n="legend.showDetail">show detail</button>
       <div id="legend-detail" style="display:none;">
-        <div class="sw-cat sw-cat-person">Person</div>
+        <div class="sw-cat sw-cat-person" data-i18n="legend.person">Person</div>
         __PERSON_ROWS__
-        <div class="sw-cat sw-cat-place">Place</div>
+        <div class="sw-cat sw-cat-place" data-i18n="legend.place">Place</div>
         __PLACE_ROWS__
-        <div class="sw-cat sw-cat-thing">Thing/concept</div>
+        <div class="sw-cat sw-cat-thing" data-i18n="legend.thing">Thing/concept</div>
         __THING_ROWS__
       </div>
       <div class="sw-note" id="sw-credits"></div>
       </div>
     </div>
-    <div id="sw-key" aria-hidden="true"><span><i style="color:#2563eb">&#9632;</i> Person</span><span><i style="color:#16a34a">&#9632;</i> Place</span><span><i style="color:#ea580c">&#9632;</i> Thing</span><span><i style="color:#9ca3af">&#9632;</i> Not confirmed</span></div>
+    <div id="sw-key" aria-hidden="true"><span><i style="color:#2563eb">&#9632;</i> <span data-i18n="key.person">Person</span></span><span><i style="color:#16a34a">&#9632;</i> <span data-i18n="key.place">Place</span></span><span><i style="color:#ea580c">&#9632;</i> <span data-i18n="key.thing">Thing</span></span><span><i style="color:#9ca3af">&#9632;</i> <span data-i18n="key.none">Not confirmed</span></span></div>
     

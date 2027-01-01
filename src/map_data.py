@@ -11,12 +11,12 @@ import numpy as np
 import shapely
 
 import config
+import dutch
 import gemeenten
 import knowledge
 import localized
 import overrides
 import review_sheet
-from rules import species
 from map_style import CATEGORY_COLORS, TRUSTED_ENTITY_SOURCES, subgroup_color
 from tiers import evidence_tier
 
@@ -50,6 +50,7 @@ def load():
         streets[field] = [final.get(k, {}).get(field, default) for k in keys]
 
     streets["analyzed"] = [k in final for k in keys]
+    dutch.fill(streets, themes, namesake_names(), dutch.fetched(), themes_mod.LABELS)
     streets["evidence_tier"] = [int(t) if t == t and t is not None else evidence_tier(final[k]) if k in final else 5
                                 for t, k in zip(streets["evidence_tier"], keys)]
     gemeente_codes = sorted(streets["gemeente_code"].unique(), key=lambda c: (gemeenten.name_of(c), c))   # in name order, as before
@@ -153,10 +154,6 @@ def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
                  "f": conf, "l": "high" if (conf or 0) >= 0.75 else "medium" if (conf or 0) >= 0.5 else "low",
                  "b": basis(row), "t": int(row["evidence_tier"])}
         props.update(translated_name(names, row["category"], entity))
-        english = row["entity_description"] if isinstance(row["entity_description"], str) else None
-        dutch = species.dutch_description(english, props.get("e_nl", entity))
-        if dutch:
-            props["d_nl"] = dutch
         for key, field in (("d", "entity_description"), ("u", "source_url")):
             if isinstance(row[field], str) and row[field]:
                 props[key] = row[field]

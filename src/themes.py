@@ -25,6 +25,18 @@ THEMES = config.ENRICHED / "buurt_themes_full.json"
 FINAL = config.ENRICHED / "streets_final.json"
 LABELS = json.loads((config.GLOBAL / "theme_labels.json").read_text())
 DERIVED, HAND = "derived_from_street_classification", "claude_reasoning"
+TOO_FEW = "Too few named streets to identify a theme"
+
+
+def compose(theme: dict, labels: dict) -> str:
+    """The English wording of a derived theme, from its record alone (dutch.theme words the same record in Dutch)."""
+    label = lambda s: labels.get(s, s)
+    if theme["category"] == "unclear":
+        return TOO_FEW
+    if theme["category"] != "mixed":
+        return f"Mostly {label(theme['subcategory'])}"
+    names = [label(s["subcategory"]) for s in theme["subthemes"][:3]]
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0]
 
 
 def derive(buurt: dict, streets: list[str], fin: dict) -> dict:
@@ -37,7 +49,7 @@ def derive(buurt: dict, streets: list[str], fin: dict) -> dict:
     n = sum(cnt.values())
     t = {"gemeente": gemeente, "gemeente_code": code, "buurt": buurt["name"], "wijk": buurt.get("wijk"), "source": DERIVED}
     if n < 3:
-        t.update(theme="Too few named streets to identify a theme", category="unclear", confidence=0.3, example_streets=streets[:4])
+        t.update(theme=TOO_FEW, category="unclear", confidence=0.3, example_streets=streets[:4])
         return t
     top = cnt.most_common(4)
     share = top[0][1] / n
@@ -51,15 +63,13 @@ def derive(buurt: dict, streets: list[str], fin: dict) -> dict:
     for c, _ in top[:3]:
         ex += examples(c)
     t["example_streets"] = ex[:5]
-    label = lambda c: LABELS.get(c[1], c[1])
     if share >= 0.6:
         c = top[0][0]
-        t.update(theme=f"Mostly {label(c)}", category=c[0], subcategory=c[1], confidence=round(min(0.85, 0.45 + 0.4 * share), 2))
+        t.update(category=c[0], subcategory=c[1], confidence=round(min(0.85, 0.45 + 0.4 * share), 2))
     else:
         subs = [{"category": c[0], "subcategory": c[1], "share": round(v / n, 2)} for c, v in top]
-        names = [label(c) for c, _ in top[:3]]
-        t.update(theme=", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0], category="mixed", subthemes=subs,
-                 confidence=round(0.4 + 0.3 * share, 2))
+        t.update(category="mixed", subthemes=subs, confidence=round(0.4 + 0.3 * share, 2))
+    t["theme"] = compose(t, LABELS)
     return t
 
 

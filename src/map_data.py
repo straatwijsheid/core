@@ -282,7 +282,7 @@ def write_stats(data_dir, streets, buurten, themes, provenance: dict) -> None:
 
 # gemeenten whose own published data some namesakes come from (source `gemeente_data`): the credit each one's terms ask for. The map
 # shows it while that gemeente's streets or buurt colours are on screen (knowledge's ATTRIBUTION.md says what is taken from whom).
-GEMEENTE_CREDITS = {"GM0080": "Gemeente Leeuwarden", "GM0363": "Gemeente Amsterdam (CC0)", "GM0599": "Gemeente Rotterdam (CC-BY 4.0)"}
+GEMEENTE_CREDITS = {"GM0080": "Gemeente Leeuwarden", "GM0363": "Gemeente Amsterdam (CC0)", "GM0518": "Haags Gemeentearchief", "GM0599": "Gemeente Rotterdam (CC-BY 4.0)"}
 
 
 def credits_for(sources_by_gemeente: dict[str, set]) -> dict[str, str]:

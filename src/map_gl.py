@@ -22,6 +22,7 @@ from pathlib import Path
 
 import config
 import map_page
+import provenance
 import tiles
 from map_style import SUBGROUPS
 
@@ -73,14 +74,14 @@ def strings(render: dict) -> dict:
 def page(registry: list[dict], render: dict, initial: list[str], archive: str, archive_bytes: int, search: str, provenance_line: str) -> str:
     """The page with its placeholders filled. `archive` is the tile file's path relative to the page, `archive_bytes` its size, by which
     the page knows that the file it is reading is still the one it was built with."""
-    settings = {"gemeenten": [{k: g[k] for k in ("id", "name", "streets", "bounds", "rv") if k in g} for g in registry],
+    settings = {"gemeenten": [{k: g[k] for k in ("id", "name", "streets", "bounds", "rv", "cr") if k in g} for g in registry],
                 "initial": initial, "strings": strings(render), "archive": archive, "archiveBytes": archive_bytes, "streetZoom": tiles.STREET_ZOOM,
                 "search": search,
                 "basemap": {"url": config.TILE_URL, "credit": config.TILE_ATTRIBUTION},
                 **{k: render[k] for k in ("sheetBase", "formUrl")}}
     # "</" cannot appear inside the inline JSON, or a name could end the script element
     data = json.dumps(settings, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
-    markup = map_page.panel_markup(registry, initial) + map_page.legend() + map_page.footer(escape(provenance_line))
+    markup = map_page.panel_markup(registry, initial) + map_page.legend() + map_page.footer(escape(provenance_line).replace(provenance.GEMEENTE_SLOT, '<span class="sw-gm-credit"></span>'))
     style = "".join(p.read_text(encoding="utf-8") for p in (map_page.DESIGN / "fonts.css", map_page.DESIGN / "tokens.css",
                                                             map_page.TEMPLATES / "map.css", TEMPLATES / "map.css"))
     fill = {"__TITLE__": "Straatwijsheid: " + map_page.TAGLINE, "__HEAD__": map_page.seo_head() + map_page.icon_head(),

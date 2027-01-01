@@ -283,11 +283,26 @@ def write_stats(data_dir, streets, buurten, themes, provenance: dict) -> None:
     path.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+# gemeenten whose own published data some namesakes come from (source `gemeente_data`): the credit each one's terms ask for. The map
+# shows it while that gemeente's streets or buurt colours are on screen (knowledge's ATTRIBUTION.md says what is taken from whom).
+GEMEENTE_CREDITS = {"GM0363": "Gemeente Amsterdam", "GM0599": "Gemeente Rotterdam (CC-BY 4.0)"}
+
+
+def credits_for(sources_by_gemeente: dict[str, set]) -> dict[str, str]:
+    """{gemeente code: credit} for those that use their gemeente's data. Raises for one with no credit on record: it must not go out uncredited."""
+    using = [g for g, sources in sources_by_gemeente.items() if "gemeente_data" in sources]
+    missing = sorted(set(using) - set(GEMEENTE_CREDITS))
+    if missing:
+        raise SystemExit(f"No credit for the gemeente data of {', '.join(missing)}: add it to map_data.GEMEENTE_CREDITS and NOTICE.md")
+    return {g: GEMEENTE_CREDITS[g] for g in using}
+
+
 def write_data(streets, buurten, gemeente_codes, sheets) -> tuple[list[dict], dict]:
     """Writes data/lookup/, and returns the registry (one entry per gemeente for the page's panel) and the search index."""
     data_dir = config.OUTPUT / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
     registry, lookup_entries = [], []
+    credit = credits_for({g: set(sources.dropna()) for g, sources in streets.groupby("gemeente_code")["source"]})
     for g in gemeente_codes:
         gid = g.lower()                                  # the map's id for a gemeente
         gs = streets[streets["gemeente_code"] == g]
@@ -295,7 +310,8 @@ def write_data(streets, buurten, gemeente_codes, sheets) -> tuple[list[dict], di
                                **({"historic": True} if gemeenten.index()[g].get("historic") else {})})
         minx, miny, maxx, maxy = gs.total_bounds
         registry.append({"id": gid, "name": gemeenten.label_of(g), "streets": len(gs), "bounds": [[miny, minx], [maxy, maxx]],
-                         **({"rv": str(review_sheet.sheet_path(g).relative_to(config.KNOWLEDGE))} if g in sheets else {})})
+                         **({"rv": str(review_sheet.sheet_path(g).relative_to(config.KNOWLEDGE))} if g in sheets else {}),
+                         **({"cr": credit[g]} if g in credit else {})})
     # search index: [name, gemeente id, south, west, north, east(, way class)]; coordinates to ~10 m
     def bbox(geom):
         minx, miny, maxx, maxy = geom.bounds

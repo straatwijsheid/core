@@ -108,7 +108,7 @@ html, body { font-family: var(--sw-font-body); }
 .sw-sub { margin: 2px 0 2px 14px; }
 
 /* tooltips and popups */
-#legend-box a { color: var(--sw-link); }
+#legend-box a, .sw-foot a { color: var(--sw-link); }
 .sw-band a { color: #fff; }
 .sw-muted { color: var(--sw-ink-muted); }
 .sw-fix { font-size: 12px; }

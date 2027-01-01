@@ -511,7 +511,21 @@ if (EMBED) {
 // ---- the language selector -------------------------------------------------------------------------------------------
 // in a frame whose page says which language (?embed=1&lang=nl), that page has the selector
 if (EMBED && SW_LANGS.includes(params.get("lang"))) $("sw-lang").hidden = true;
-const credits = () => { const foot = document.querySelector(".sw-foot"); if (foot) $("sw-credits").textContent = foot.textContent; };
+const credits = () => { const foot = document.querySelector(".sw-foot"); if (foot) $("sw-credits").innerHTML = foot.innerHTML; };
+// a gemeente's own data is credited while its streets or buurt colours are on screen (the other sources always are)
+const CREDITED = G.filter(g => g.cr);
+function gemeenteCredits() {
+  if (!ready) return;
+  const view = map.getBounds();
+  const onScreen = (g, layerIds, more) => map.queryRenderedFeatures({layers: layerIds, filter: ["all", ["==", ["get", "gm"], g.id], ...more]}).length > 0;
+  const text = CREDITED.filter(g => {
+    const [[south, west], [north, east]] = g.bounds;
+    if (south > view.getNorth() || north < view.getSouth() || west > view.getEast() || east < view.getWest()) return false;
+    return onScreen(g, [...GREY_LAYERS, ...COLOUR_LAYERS], []) || onScreen(g, ["buurt-fill"], [["has", "t"]]);
+  }).map(g => `, ${g.cr}`).join("");
+  all(".sw-gm-credit").forEach(el => { if (el.textContent !== text) el.textContent = text; });
+}
+map.on("idle", gemeenteCredits);              // after every move, selection or layer change, once it is drawn
 function setLanguage(lang, save = true) {
   I.lang = lang;
   try { if (save && store) store.setItem("sw-lang", lang); } catch (e) { console.warn(`language not saved: ${e.message}`); }

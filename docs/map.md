@@ -32,7 +32,7 @@ inherits a kind from its buurt's theme is grey, even though its category is know
 
 **Legend** (the *Legend* button): the three categories, grey for "no specific reference confirmed", a note on what colour means, the tiers, and a link to help name the unidentified streets. *Show detail* expands the sub-groups with their colours.
 
-**Footer**: where the build came from: the code commit, the knowledge commit and the OpenStreetMap etymology snapshot date (from `output/PROVENANCE.json`), and the data attribution (OpenStreetMap contributors, CBS/PDOK, Gemeente Rotterdam, Wikidata; see [NOTICE.md](../NOTICE.md)).
+**Footer**: where the build came from: the code commit, the knowledge commit and the OpenStreetMap etymology snapshot date (from `output/PROVENANCE.json`), and the data attribution (OpenStreetMap contributors, CBS/PDOK, Wikidata), with a link to all sources ([NOTICE.md](../NOTICE.md)). A gemeente whose own data we use (`map_data.GEMEENTE_CREDITS`) is credited only while its streets or buurt colours are on screen; the build stops if a gemeente uses such data without a credit listed.
 
 ## Controls
 

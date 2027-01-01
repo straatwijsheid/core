@@ -28,6 +28,7 @@ import gemeenten as gem
 import knowledge
 import localized
 import review_sheet as RS
+import text_origin
 from overrides import FIELDS
 from rules.corrections import override_for
 
@@ -185,6 +186,7 @@ def check_corrections(text: str) -> list[str]:
             errors.append(f"{who}: an '{WITHDRAWN}' correction withdraws a wrong answer, so it cannot have a name, a subcategory or from_osm")
         for field in ("entity_description", "reason"):
             errors += [f"{who}: {field}: {x}" for x in localized.errors(e.get(field))]
+        errors += [f"{who}: {x}" for x in text_origin.errors(e)]
         c = e.get("confidence")
         if c is not None and not (isinstance(c, (int, float)) and 0 <= c <= 1):
             errors.append(f"{who}: confidence must be between 0 and 1")
@@ -223,6 +225,14 @@ def check_layer(source: str, layer: str, base: str) -> list[str]:
     return errors
 
 
+def stale_notes(text: str) -> list[str]:
+    """One note per correction with a translation whose original has changed (text_origin.py); nothing for a file with errors."""
+    if check_corrections(text):
+        return []
+    out = [f"{e['street']}: out of date: {', '.join(w)}" for e in json.loads(text).get("corrections", []) if (w := text_origin.stale(e))]
+    return out[:10] + ([f"... and {len(out) - 10} more (python src/text_origin.py stale)"] if len(out) > 10 else [])
+
+
 def git(*args) -> str:
     return subprocess.run(["git", "-C", str(config.KNOWLEDGE), *args], capture_output=True, text=True, check=True).stdout
 
@@ -246,7 +256,7 @@ def validate_changed(ref: str) -> int:
         if f.endswith("/REVIEW.md"):
             results.append((f, *check_sheet(before(f), now(f))))
         elif f.endswith("/corrections.json") and not f.endswith("/overrides/corrections.json"):
-            results.append((f, check_corrections(now(f)), []))
+            results.append((f, check_corrections(now(f)), stale_notes(now(f))))
     # the layer the build reads, for every gemeente whose corrections or layer changed (a deleted file counts too)
     touched = git("diff", "--name-only", f"{ref}...HEAD", "--", "gemeenten/*corrections.json").split()
     for d in sorted({f.removesuffix("/corrections.json").removesuffix("/overrides") for f in touched}):

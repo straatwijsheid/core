@@ -72,6 +72,8 @@ Then:
 .venv/bin/python src/pipeline.py rebuild
 ```
 
+A translated `entity_description` or `reason` records what it was written from (`source_lang`, `text_from`; `python src/text_origin.py stamp GEMEENTE nl --from en`), and the check notes translations whose original has since changed.
+
 Commit `corrections.json` and the regenerated `overrides/corrections.json` together. The build reads only the second, so the knowledge repository's pull-request check fails when they disagree.
 
 **After a batch of corrections, run `.venv/bin/python src/rules/run.py --verify` before merging it** (about two and a half minutes; it needs the full build data). Some rules judge a street by the streets around it, so correcting one street can change what a rule says about another, and the knowledge repository's `check` does not run the rules. If verify fails, deal with each street it lists before merging; otherwise the next monthly OpenStreetMap update stops on it.

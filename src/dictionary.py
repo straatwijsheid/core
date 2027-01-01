@@ -85,6 +85,8 @@ CORRECTION_FIELDS = {
     "entity_description": _stored(STREET_FIELDS["entity_description"]),
     "confidence": STREET_FIELDS["confidence"],
     "reason": _stored(("text", "Why. Required: a correction without a reason is not accepted.")),
+    "source_lang": ("text or absent", "The language of the external source the facts come from (`nl`). Absent: there is none, or it is not known."),
+    "text_from": ("object or absent", "`{field: {language: {\"lang\", \"hash\"}}}` for `entity_description` and `reason`: which language a translation was written from, and the first 8 hex characters of the SHA-256 of that text then. A language not listed was written from the source or our own research. See `src/text_origin.py`."),
     "source_url": ("text or absent", "A link the contributor gave as the source (a review-sheet answer's link). It is shown as the street's `[source]` and does not make the entry tier 1."),
     "from_osm": ("true or absent", "Take the namesake (label, description, Wikidata link) from the street's OpenStreetMap etymology record, keeping the kind given here; the source becomes `osm_etymology` (tier 1)."),
 }

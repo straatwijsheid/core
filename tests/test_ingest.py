@@ -108,6 +108,22 @@ def test_the_layer_must_match_the_corrections():
     assert I.check_layer(src(from_osm), got({**layer, "entity_label": "from OSM", "source": "osm_etymology"}), "") == []
 
 
+def test_a_translation_remembers_what_it_was_written_from():
+    import text_origin as T
+    e = {"gemeente": "G", "street": "S", "category": "thing", "source_lang": "nl",
+         "entity_description": {"en": "poet", "nl": "dichter"}, "reason": {"en": "r", "nl": "reden"}}
+    text = lambda: json.dumps({"corrections": [e]})
+    assert T.stamp(e, "nl", "en") and I.check_corrections(text()) == [] and I.stale_notes(text()) == []
+    e["entity_description"]["en"] = "writer"
+    assert I.stale_notes(text()) == ["S: out of date: entity_description.nl (from en)"]
+    assert not T.stamp(e, "nl", "en") and T.stale(e)                                   # a bulk stamp does not hide it
+    assert T.stamp(e, "nl", "en", restamp=True) and T.stale(e) == []
+    T.stamp(e, "en", "nl")                                                             # the direction can turn round
+    assert "nl" not in e["text_from"]["entity_description"] and T.errors(e) == []
+    for bad in ({"source_lang": "Dutch"}, {"text_from": {"street": {}}}, {"text_from": {"reason": {"fy": {"lang": "en", "hash": "0" * 8}}}}):
+        assert T.errors({**e, **bad}), bad
+
+
 def test_a_correction_may_withdraw_an_answer_without_replacing_it():
     def errors(**extra):
         entry = {"gemeente": "G", "street": "Hefveld", "category": "unresolved", "reason": "the match does not fit", **extra}

@@ -16,6 +16,7 @@ import knowledge
 import localized
 import overrides
 import review_sheet
+from rules import species
 from map_style import CATEGORY_COLORS, TRUSTED_ENTITY_SOURCES, subgroup_color
 from tiers import evidence_tier
 
@@ -152,6 +153,10 @@ def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
                  "f": conf, "l": "high" if (conf or 0) >= 0.75 else "medium" if (conf or 0) >= 0.5 else "low",
                  "b": basis(row), "t": int(row["evidence_tier"])}
         props.update(translated_name(names, row["category"], entity))
+        english = row["entity_description"] if isinstance(row["entity_description"], str) else None
+        dutch = species.dutch_description(english, props.get("e_nl", entity))
+        if dutch:
+            props["d_nl"] = dutch
         for key, field in (("d", "entity_description"), ("u", "source_url")):
             if isinstance(row[field], str) and row[field]:
                 props[key] = row[field]

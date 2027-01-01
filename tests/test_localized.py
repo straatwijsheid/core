@@ -29,3 +29,11 @@ back = O._load_text(json.loads(json.dumps(stored)))
 assert L.pick(back["notes"], "nl").endswith("waarom") and back["notes"].startswith(O.CORRECTION_NOTE)
 assert O._dump_text({"notes": "plain"}) == {"notes": "plain"}
 print("ok")
+
+# plant and animal descriptions in Dutch, made from the English the species dictionary writes
+from rules import species
+
+assert species.dutch_description(species.description("Betula", "berk"), "Berk") == "Betula"
+assert species.dutch_description(species.description("Acer", "ahorn"), "Esdoorn") == "Acer; Nederlandse naam 'ahorn'"
+assert species.dutch_description("species of bird", "Kievit") == "vogelsoort"
+assert species.dutch_description("Dutch painter", "X") is None and species.dutch_description(None, None) is None

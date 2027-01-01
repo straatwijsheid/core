@@ -10,6 +10,7 @@ python src/rules/run.py --list                       # the rules, and which are 
 python src/rules/run.py --check [RULE ...]           # dry run: what each rule proposes, and how that compares with the data now
 python src/rules/run.py --apply RULE [...]           # regenerate those rules' layers (prints how each layer changed); --cascade also redoes the enabled rules above it
 python src/rules/run.py --apply RULE --force         # also replace tier-1 (verified) streets
+python src/rules/run.py --check --jobs 1             # one rule at a time (default: up to 4, if cores and memory allow, about 3 GB each)
 .venv/bin/python tests/test_rules.py                 # unit tests;   tests/test_tiers.py for the evidence tiers
 ```
 

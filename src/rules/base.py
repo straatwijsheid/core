@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 import config
+import filecache
 from config import GLOBAL, KNOWLEDGE, ROOT
 
 SOURCE = "claude_knowledge"   # provenance value used for every rule/hand-made override
@@ -122,7 +123,8 @@ class Context:
     def load(cls, root: Path = ROOT, final: list | None = None):
         """The data the rules look at. `final` replaces streets_final.json with rows computed in memory (the state below a rule's own layer)."""
         import geopandas as gpd
-        gdf = gpd.read_file(config.RAW / "streets.geojson")[["gemeente_code", "name", "buurt", "wijk"]]
+        from reconcile import load_streets
+        gdf = filecache.read(config.RAW / "streets.geojson", load_streets)[["gemeente_code", "name", "buurt", "wijk"]]
         streets = gdf.to_dict("records")
         if final is None:
             final = json.loads((config.ENRICHED / "streets_final.json").read_text())
@@ -131,7 +133,7 @@ class Context:
             if line.strip():
                 r = json.loads(line)
                 wd[r["street"]] = (r.get("wikidata_label") or "", r.get("wikidata_description") or "")
-        b = gpd.read_file(config.RAW / "buurten.geojson")
+        b = filecache.read(config.RAW / "buurten.geojson", gpd.read_file)
         names = {n.lower() for n in b["name"]} | {str(w).lower() for w in b["wijk"]} | {g.lower() for g in b.gemeente.unique()}
         return cls(streets, final, wd, names)
 

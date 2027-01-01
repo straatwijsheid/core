@@ -89,9 +89,12 @@ Contributors follow [knowledge/REVIEWING.md](https://github.com/straatwijsheid/k
 ```bash
 .venv/bin/python src/ingest_answers.py Eindhoven            # dry run: what each answer in the merged sheet would become
 .venv/bin/python src/ingest_answers.py Eindhoven --write    # append the accepted ones to corrections.json
+#   --lang nl [--lang 'Street=fy'] --en 'Street=...'         # the language of each description, and your English where it is not English
 .venv/bin/python src/rules/run.py --apply corrections && .venv/bin/python src/pipeline.py rebuild
 .venv/bin/python src/review_sheet.py Eindhoven              # settled answers leave the sheet
 ```
+
+Answers may be Dutch, English or Frisian. The dry run asks for the language of each description before applying it; read its names too, since the words it recognises for "probably", "wrong" and "don't know" are not complete.
 
 Then run `--verify`, as after any batch of corrections (above).
 

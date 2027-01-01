@@ -34,7 +34,7 @@ def test_triage_accepts_only_what_it_can_stand_behind():
     rows = [_row("Banstraat"), _row("Cortstraat"), _row("Dorpstraat"), _row("Eikenlaan"), _row("Fokstraat")]
     answers = {"Banstraat": "Jan Ban, organist", "Cortstraat": "probably Piet Cort", "Dorpstraat": "wrong: a village",
                "Eikenlaan": "Eik, schilder https://www.wikidata.org/wiki/Q1", "Oudstraat": "Jan Oud"}
-    res = {s: (o, c) for s, a, o, c in I.triage("GM0772", rows, _sheet(rows, answers), corrected={"Eikenlaan"})}
+    res = {s: (o, c) for s, a, o, c in I.triage("GM0772", rows, _sheet(rows, answers), corrected={"Eikenlaan"}, langs={"": "en"})}
     assert res["Banstraat"][0] == "accept"
     c = res["Banstraat"][1]
     assert (c["category"], c["subcategory"], c["entity_label"], c["confidence"]) == ("person", "musician_composer", "Jan Ban", 0.7)
@@ -47,7 +47,7 @@ def test_triage_accepts_only_what_it_can_stand_behind():
 
 def test_a_source_link_is_recorded_but_stays_a_correction():
     rows = [_row("Banstraat", sub="specific")]
-    (_, _, outcome, c), = I.triage("GM0772", rows, _sheet(rows, {"Banstraat": "Jan Ban, organist https://www.wikidata.org/wiki/Q9"}), set())
+    (_, _, outcome, c), = I.triage("GM0772", rows, _sheet(rows, {"Banstraat": "Jan Ban, organist https://www.wikidata.org/wiki/Q9"}), set(), {"": "en"})
     assert outcome == "accept" and c["source_url"].endswith("Q9") and c["confidence"] == 0.8 and c["subcategory"] == "other"
 
 
@@ -122,6 +122,32 @@ def test_a_translation_remembers_what_it_was_written_from():
     assert "nl" not in e["text_from"]["entity_description"] and T.errors(e) == []
     for bad in ({"source_lang": "Dutch"}, {"text_from": {"street": {}}}, {"text_from": {"reason": {"fy": {"lang": "en", "hash": "0" * 8}}}}):
         assert T.errors({**e, **bad}), bad
+
+
+def test_dutch_and_frisian_answers():
+    kind = lambda a: I.parse(a).kind
+    for a in ("mooglik Jan Ban", "wierskynlik Jan Ban", "wellicht Jan Ban", "ik denk Jan Ban", "I think Jan Ban"):
+        assert (kind(a), I.parse(a).name) == ("guess", "Jan Ban"), a
+    for a in ("ferkeard: in plant", "verkeerd, het is een boom", "klopt net", "fout: een plant"):
+        assert kind(a) == "wrong", a
+    for a in ("Weet ik niet", "Geen idee", "geen idee, sorry", "ik wit it net", "unknown"):
+        assert kind(a) == "nothing", a
+    for a in ("Neamd nei Jan Ban", "Vernoemd naar Jan Ban, organist", "named after Jan Ban"):
+        assert I.parse(a).name == "Jan Ban", a
+    for name in ("Denker", "Foutman", "Netty Ban", "Tinka Ban", "Nietzsche"):
+        assert (kind(name), I.parse(name).name) == ("namesake", name), name
+
+
+def test_a_description_needs_its_language():
+    rows = [_row("Banstraat")]
+    text = _sheet(rows, {"Banstraat": "Jan Ban, skriuwer út Snits"})
+    run = lambda **kw: I.triage("GM0772", rows, text, set(), **kw)[0]
+    assert run()[2].startswith("ask: which language")
+    assert run(langs={"": "fy"})[2].startswith("ask: give the description in English")
+    c = run(langs={"Banstraat": "fy"}, english={"Banstraat": "writer from Sneek"})[3]
+    assert c["entity_description"] == {"en": "writer from Sneek", "fy": "skriuwer út Snits"} and c["source_lang"] == "fy"
+    assert c["text_from"]["entity_description"]["en"]["lang"] == "fy" and I.check_corrections(json.dumps({"corrections": [c]})) == []
+    assert run(langs={"": "en"})[3]["entity_description"] == {"en": "skriuwer út Snits"}
 
 
 def test_a_correction_may_withdraw_an_answer_without_replacing_it():

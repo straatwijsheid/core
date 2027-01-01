@@ -84,20 +84,33 @@ def test_config_precedence_and_build_dir():
 def test_outputs_write_kpis_and_never_leave_an_old_file():
     import config
     import pipeline
-    old = config.ENRICHED, config.OUTPUT, pipeline.run
-    ran = []
+    old = config.ENRICHED, config.OUTPUT
     with tempfile.TemporaryDirectory() as d:
         try:
             config.ENRICHED, config.OUTPUT = Path(d), Path(d)
-            pipeline.run = lambda *a: ran.append(Path(a[0]).name)
             (Path(d) / "KPIS.json.gz").write_bytes(b"from an earlier build")
-            pipeline.stage_kpis()                                               # no OSM tags: nothing to measure against
-            assert ran == [] and not (Path(d) / "KPIS.json.gz").exists()
+            assert pipeline.kpis_job() is None and not (Path(d) / "KPIS.json.gz").exists()       # no OSM tags: nothing to measure against
             (Path(d) / "osm_etymology.json").write_text("{}")
-            pipeline.stage_kpis()
-            assert ran == ["kpis.py"]
+            (Path(d) / "KPIS.json.gz").write_bytes(b"from an earlier build")
+            job = pipeline.kpis_job()
+            assert job[0].name == "kpis.py" and not (Path(d) / "KPIS.json.gz").exists()           # a failing kpis.py leaves no old file either
         finally:
-            config.ENRICHED, config.OUTPUT, pipeline.run = old
+            config.ENRICHED, config.OUTPUT = old
+
+
+def test_run_together_finishes_the_others_and_then_fails():
+    import subprocess
+    import pipeline
+    with tempfile.TemporaryDirectory() as d:
+        bad, good, mark = Path(d) / "bad.py", Path(d) / "good.py", Path(d) / "done"
+        bad.write_text("raise SystemExit(3)")
+        good.write_text("import sys, time, pathlib; time.sleep(0.5); pathlib.Path(sys.argv[1]).write_text('x')")
+        try:
+            pipeline.run_together((bad,), (good, mark))
+            raise AssertionError("a failing step must fail the run")
+        except subprocess.CalledProcessError as e:
+            assert e.returncode == 3
+        assert mark.exists()
 
 
 def test_wijken_of_one_buurt_have_nothing_to_compare():

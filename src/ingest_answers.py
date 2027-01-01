@@ -3,7 +3,7 @@
   python src/ingest_answers.py Eindhoven              dry run: what each answer in the sheet would become
   python src/ingest_answers.py Eindhoven --write      append the accepted ones to the gemeente's corrections.json
   python src/ingest_answers.py --validate-changed origin/main
-                                                      check the sheets and corrections changed since that ref (what the knowledge repository's
+                                                      check the sheets and corrections (and the layer made from them) changed since that ref (what the knowledge repository's
                                                       pull-request workflow runs; needs only the knowledge checkout)
 
 What an answer can be (typed in the "Your answer" column, free text):
@@ -21,13 +21,15 @@ import json
 import re
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import config
 import gemeenten as gem
 import knowledge
 import localized
 import review_sheet as RS
+from overrides import FIELDS
+from rules.corrections import override_for
 
 WRONG = re.compile(r"^\s*(wrong|fout|onjuist|klopt niet|niet)\b\s*[:=,-]?\s*", re.I)
 GUESS = re.compile(r"^\s*(probably|likely|maybe|perhaps|waarschijnlijk|misschien|mogelijk|denk(?: ik)?)\b\s*[:=,-]?\s*", re.I)
@@ -191,32 +193,72 @@ def check_corrections(text: str) -> list[str]:
     return errors
 
 
+def check_layer(source: str, layer: str, base: str) -> list[str]:
+    """A gemeente's overrides/corrections.json (`layer`, what the build reads) must be what its corrections.json (`source`) now gives.
+    `base` is corrections.json before the pull request: a new or changed correction must be in the layer; an old one may be missing,
+    because a street that has left the data has no layer entry."""
+    try:
+        src = {e["street"]: e for e in json.loads(source or "{}").get("corrections", [])}
+        got = {e["street"]: e for e in json.loads(layer or "{}").get("overrides", [])}
+        old = {e["street"]: e for e in json.loads(base or "{}").get("corrections", [])}
+        want = {s: asdict(override_for({**e, "entity_description": localized.load(e.get("entity_description")),
+                                        "reason": localized.load(e["reason"])})) for s, e in src.items()}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return ["cannot compare with corrections.json: one of the two files is malformed"]
+    view = lambda v: (localized.load(v), localized.translations(localized.load(v)))
+    errors = []
+    for street, e in src.items():
+        if street not in got:
+            if old.get(street) != e:
+                errors.append(f"{street}: corrected but not here (if the map has no such street, check the spelling)")
+            continue
+        from_osm = ("entity_label", "entity_description", "source", "source_url") if e.get("from_osm") else ()   # taken from OSM data
+        differ = [f for f in FIELDS if f not in from_osm and view(got[street].get(f)) != view(want[street].get(f))]
+        if differ:
+            errors.append(f"{street}: {', '.join(differ)} differs from corrections.json")
+    errors += [f"{street}: no longer in corrections.json" for street in got if street not in src]
+    if errors:
+        more = [f"... and {len(errors) - 10} more"] if len(errors) > 10 else []
+        errors = errors[:10] + more + ["out of date: run `python src/rules/run.py --apply corrections` in the code repository and commit the result"]
+    return errors
+
+
 def git(*args) -> str:
     return subprocess.run(["git", "-C", str(config.KNOWLEDGE), *args], capture_output=True, text=True, check=True).stdout
 
 
 def validate_changed(ref: str) -> int:
     changed = git("diff", "--name-only", "--diff-filter=AM", f"{ref}...HEAD").split()
-    failed = False
+    base_commit = git("merge-base", ref, "HEAD").strip()
+
+    def before(f: str) -> str:
+        try:
+            return git("show", f"{base_commit}:{f}")
+        except subprocess.CalledProcessError:
+            return ""
+
+    def now(f: str) -> str:
+        p = config.KNOWLEDGE / f
+        return p.read_text() if p.exists() else ""
+
+    results = []   # (file, errors, notes)
     for f in changed:
         if f.endswith("/REVIEW.md"):
-            base = ""
-            try:
-                base = git("show", f"{ref}:{f}")
-            except subprocess.CalledProcessError:
-                pass
-            errors, notes = check_sheet(base, (config.KNOWLEDGE / f).read_text())
-        elif f.endswith("/corrections.json"):
-            errors, notes = check_corrections((config.KNOWLEDGE / f).read_text()), []
-        else:
-            continue
+            results.append((f, *check_sheet(before(f), now(f))))
+        elif f.endswith("/corrections.json") and not f.endswith("/overrides/corrections.json"):
+            results.append((f, check_corrections(now(f)), []))
+    # the layer the build reads, for every gemeente whose corrections or layer changed (a deleted file counts too)
+    touched = git("diff", "--name-only", f"{ref}...HEAD", "--", "gemeenten/*corrections.json").split()
+    for d in sorted({f.removesuffix("/corrections.json").removesuffix("/overrides") for f in touched}):
+        errors = check_layer(now(f"{d}/corrections.json"), now(f"{d}/overrides/corrections.json"), before(f"{d}/corrections.json"))
+        results.append((f"{d}/overrides/corrections.json", errors, []))
+    for f, errors, notes in results:
         for n in notes:
             print(f"::notice file={f}::{n}")
         for e in errors:
             print(f"::error file={f}::{e}")
         print(f"{f}: {len(errors)} errors, {len(notes)} notes")
-        failed |= bool(errors)
-    return 1 if failed else 0
+    return 1 if any(errors for _, errors, _ in results) else 0
 
 
 def main(args):

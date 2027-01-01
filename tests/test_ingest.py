@@ -89,6 +89,25 @@ def test_corrections_checked():
     assert I.check_corrections("{nope")[0].startswith("not valid JSON")
 
 
+def test_the_layer_must_match_the_corrections():
+    entry = {"gemeente": "G", "street": "S", "category": "person", "subcategory": "writer_poet", "entity_label": "X",
+             "entity_description": {"en": "poet", "nl": "dichter"}, "confidence": 0.9, "reason": {"en": "r", "nl": "reden"}}
+    layer = {"gemeente": "G", "street": "S", "category": "person", "subcategory": "writer_poet", "entity_label": "X",
+             "entity_description": {"en": "poet", "nl": "dichter"}, "confidence": 0.9, "source": "claude_knowledge", "source_url": None,
+             "notes": {"en": "Reviewed correction: r", "nl": "Reviewed correction: reden"}}
+    src = lambda *e: json.dumps({"corrections": list(e)})
+    got = lambda *e: json.dumps({"layer": "corrections", "overrides": list(e)})
+    assert I.check_layer(src(entry), got(layer), "") == []
+    stale = {**layer, "entity_description": {"en": "poet"}, "notes": "Reviewed correction: r"}     # translated, not regenerated
+    errs = I.check_layer(src(entry), got(stale), src(entry))
+    assert "entity_description, notes differs" in errs[0] and "--apply corrections" in errs[-1]
+    assert "corrected but not here" in I.check_layer(src(entry), got(), "")[0]
+    assert I.check_layer(src(entry), got(), src(entry)) == []                                       # unchanged, street left the data
+    assert "no longer in corrections.json" in I.check_layer(src(), got(layer), src(entry))[0]
+    from_osm = {**entry, "from_osm": True}
+    assert I.check_layer(src(from_osm), got({**layer, "entity_label": "from OSM", "source": "osm_etymology"}), "") == []
+
+
 def test_a_correction_may_withdraw_an_answer_without_replacing_it():
     def errors(**extra):
         entry = {"gemeente": "G", "street": "Hefveld", "category": "unresolved", "reason": "the match does not fit", **extra}

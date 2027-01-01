@@ -3,8 +3,10 @@ import re
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+import map_data
 import map_gl
 import map_page
+import provenance
 
 registry = [{"id": "gm0772", "name": "Eindhoven", "streets": 2965, "bounds": [[51.4, 5.4], [51.5, 5.5]]},
             {"id": "gm0861", "name": "Veldhoven", "streets": 784, "bounds": [[51.3, 5.3], [51.4, 5.4]], "rv": "x/REVIEW.md"}]
@@ -33,4 +35,18 @@ assert 'params.get("embed")' in page and 'params.get("g")' in page
 assert 'id="sw-credits"' in parts["legend"] and 'id="sw-key"' in parts["legend"]
 assert "Local landmarks" in parts["legend"] and map_page.TAGLINE in parts["legend"]
 assert "Built today." in parts["footer"]
+# a gemeente's own data is credited by the page, from the registry, in the place the provenance line keeps for it
+line = provenance.line({"generated_at": "2027-01-01T00:00:00Z", "code": {"commit": "a", "dirty": False},
+                        "knowledge": {"commit": "b", "dirty": False}, "osm_snapshots": {}})
+assert "Rotterdam" not in line and provenance.GEMEENTE_SLOT in line
+credited = map_gl.page([{**registry[0], "cr": "Gemeente X"}], render, ["gm0772"], "tiles/map.pmtiles?v=a", 1, "data/search.json?v=b", line)
+assert '<span class="sw-gm-credit"></span>, Wikidata' in credited and provenance.GEMEENTE_SLOT not in credited
+assert '"cr":"Gemeente X"' in credited and "All sources" in credited
+assert map_data.credits_for({"GM0599": {"gemeente_data", "wikidata"}, "GM0772": {"wikidata"}}) == {"GM0599": map_data.GEMEENTE_CREDITS["GM0599"]}
+try:
+    map_data.credits_for({"GM0772": {"gemeente_data"}})
+except SystemExit as e:
+    assert "GM0772" in str(e)
+else:
+    raise AssertionError("gemeente data without a credit must stop the build")
 print("ok")

@@ -16,11 +16,13 @@ We use no Wikipedia text, Commons media or other CC-BY-SA material. Keep it that
 
 ## Attribution line
 
-The map footer and `PROVENANCE.json` carry this line, with the build date and the code, knowledge and OSM snapshot versions:
+The map footer carries this line, with the build date and the code, knowledge and OSM snapshot versions:
 
-> Data © OpenStreetMap contributors (ODbL), CBS/PDOK (CC-BY 4.0), Gemeente Rotterdam (CC-BY 4.0), Gemeente Amsterdam (CC0), Wikidata (CC0).
+> Data © OpenStreetMap contributors (ODbL), CBS/PDOK (CC-BY 4.0), Wikidata (CC0).
 
-Keep it (or an equivalent that names all five) when you reuse a map, an export or a screenshot.
+A gemeente whose own data we use is added to it while that gemeente's streets or buurt colours are on screen: Gemeente Rotterdam (CC-BY 4.0), Gemeente Amsterdam (CC0). The line ends with a link to this page.
+
+Keep the line (or an equivalent) when you reuse a map, an export or a screenshot, with the credit of every gemeente whose data is in what you reuse.
 
 ## Reusing what we publish
 

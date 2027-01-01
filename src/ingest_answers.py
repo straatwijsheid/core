@@ -2,6 +2,7 @@
 
   python src/ingest_answers.py Eindhoven              dry run: what each answer in the sheet would become
   python src/ingest_answers.py Eindhoven --write      append the accepted ones to the gemeente's corrections.json
+  ... --lang nl --en "Banstraat=organist"             the language of the descriptions, and the English where it is not
   python src/ingest_answers.py --validate-changed origin/main
                                                       check the sheets and corrections (and the layer made from them) changed since that ref (what the knowledge repository's
                                                       pull-request workflow runs; needs only the knowledge checkout)
@@ -11,12 +12,17 @@ What an answer can be (typed in the "Your answer" column, free text):
   `Jan Ban, organist https://...`      the same with a source link
   `probably Jan Ban` / `waarschijnlijk` a guess: reported, never applied
   `wrong: a plant` / `fout: ...`       our reading is wrong: reported for a maintainer, who decides what it is instead
+  `no idea` / `weet ik niet`           nothing to apply
+
+Answers may be Dutch, English or Frisian. A description is only applied once the maintainer says which language it is in (`--lang`); Dutch or
+Frisian needs their English (`--en`), and the entry records that the English was written from it (text_origin.py).
 
 An accepted answer becomes a correction (the strongest layer) with the answer and its source in `reason` and `source_url`. Corrections are tier 2
 at most: a contributor's source makes the entry checkable, it does not make it tier 1 (tier 1 comes from Wikidata or an OpenStreetMap etymology tag).
 Confidence is 0.8 with a source link and 0.7 without. Unsourced names are marked as local knowledge, unverified."""
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import subprocess
@@ -32,8 +38,15 @@ import text_origin
 from overrides import FIELDS
 from rules.corrections import override_for
 
-WRONG = re.compile(r"^\s*(wrong|fout|onjuist|klopt niet|niet)\b\s*[:=,-]?\s*", re.I)
-GUESS = re.compile(r"^\s*(probably|likely|maybe|perhaps|waarschijnlijk|misschien|mogelijk|denk(?: ik)?)\b\s*[:=,-]?\s*", re.I)
+# Answers come in Dutch, English or Frisian. These lists cannot be complete: the maintainer reads the dry run.
+_END = r"(?![\w'’])"
+_SEP = r"\s*[:=,.;-]?\s*"
+WRONG = re.compile(r"^\s*(wrong|fout|onjuist|verkeerd|klopt niet|niet juist|niet|ferkeard|klopt net|net goed|net)" + _END + _SEP, re.I)
+GUESS = re.compile(r"^\s*(probably|likely|maybe|perhaps|i think|waarschijnlijk|misschien|mogelijk|wellicht|vermoedelijk|volgens mij|ik denk(?: dat)?|denk(?: ik)?"
+                   r"|wierskynlik|mooglik|miskien|faaks|ik tink|tink(?: ik)?)" + _END + _SEP, re.I)
+NOTHING = re.compile(r"^\s*(?:i )?(don'?t know|no idea|unknown|weet (?:ik |ik het |het )?niet|ik weet (?:het )?niet|geen idee|onbekend"
+                     r"|ik wit (?:it )?net|wit (?:ik )?(?:it )?net|gjin idee|[uû]nbekend)\s*(?:[.,;!?].*)?$", re.I)
+LEAD_IN = re.compile(r"^\s*(named (?:after|for)|(?:is )?(?:vernoemd|genoemd) (?:naar|na)|dit is|(?:is )?(?:ferneamd|neamd) nei)" + _END + _SEP, re.I)
 URL = re.compile(r"https?://[^\s<>)\]]+")
 GENERIC = {"specific", "unspecified_individual", "other", "person", None, ""}
 CATEGORIES = ("person", "place", "thing")
@@ -43,7 +56,7 @@ WITHDRAWN = "unresolved"      # a correction may also say that the present answe
 @dataclass
 class Answer:
     raw: str
-    kind: str                 # namesake | guess | wrong | unclear
+    kind: str                 # namesake | guess | wrong | nothing | unclear
     name: str = ""
     description: str = ""
     url: str = ""
@@ -58,11 +71,14 @@ def parse(text: str, street: str = "") -> Answer:
     m = URL.search(t)
     url = m.group(0).rstrip(".,;") if m else ""
     t = URL.sub("", t).strip(" ,;()[]")
+    if NOTHING.match(t):
+        return Answer(raw, "nothing", url=url)
     if WRONG.match(t):
         return Answer(raw, "wrong", description=WRONG.sub("", t, count=1).strip())
     kind = "namesake"
     if GUESS.match(t) or t.endswith("?"):
         kind, t = "guess", GUESS.sub("", t, count=1).rstrip("?").strip()
+    t = LEAD_IN.sub("", t, count=1)
     name, _, rest = t.partition(",")
     name, rest = name.strip(" ."), rest.strip()
     if not re.search(r"[^\W\d_]{2}", name):
@@ -75,16 +91,29 @@ def person_rows(rows: list[dict], code: str) -> dict[str, dict]:
     return {r["street"]: r for items in RS.candidates(rows, code).values() for r in items}
 
 
-def correction(code: str, street: str, row: dict, a: Answer) -> dict:
+def correction(code: str, street: str, row: dict, a: Answer, lang: str = "en", english: str = "") -> dict:
+    """`lang` is the language the description was written in; `english` is the maintainer's English for it (required unless `lang` is en)."""
     sub = row.get("subcategory")
-    return {"gemeente": gem.name_of(code), "street": street, "category": "person", "subcategory": sub if sub not in GENERIC else "other",
-            "entity_label": a.name, "entity_description": localized.dump(a.description or None), "confidence": 0.8 if a.url else 0.7,
+    description = None
+    if a.description:
+        description = {"en": english or a.description}
+        if lang != "en":
+            description[lang] = a.description
+    entry = {"gemeente": gem.name_of(code), "street": street, "category": "person", "subcategory": sub if sub not in GENERIC else "other",
+            "entity_label": a.name, "entity_description": description, "confidence": 0.8 if a.url else 0.7,
             "reason": localized.dump(f"review sheet answer: {a.raw} ({'source given' if a.url else 'local knowledge, unverified'})"),
             **({"source_url": a.url} if a.url else {})}
+    if description and not a.url:
+        entry["source_lang"] = lang      # the answer itself is the source; with a link, the linked page's language is not known
+    if description and lang != "en":
+        text_origin.stamp(entry, "en", lang)
+    return entry
 
 
-def triage(code: str, rows: list[dict], text: str, corrected: set[str]) -> list[tuple]:
-    """(street, answer, outcome, correction or None) for every answer in a sheet's text. outcome: `accept` or why not."""
+def triage(code: str, rows: list[dict], text: str, corrected: set[str], langs: dict | None = None, english: dict | None = None) -> list[tuple]:
+    """(street, answer, outcome, correction or None) for every answer in a sheet's text. outcome: `accept` or why not.
+    `langs`: {street, or "" for every other street: language of its description}; `english`: {street: English for its description}."""
+    langs, english = langs or {}, english or {}
     asked = RS.placements(text)
     people = person_rows(rows, code)
     out = []
@@ -94,6 +123,8 @@ def triage(code: str, rows: list[dict], text: str, corrected: set[str]) -> list[
             out.append((street, a, "skip: not asked about on the sheet (an old answer)", None))
         elif street in corrected:
             out.append((street, a, "skip: already has a correction", None))
+        elif a.kind == "nothing":
+            out.append((street, a, "skip: the answer says they do not know", None))
         elif a.kind == "unclear":
             out.append((street, a, "ask: could not read a name from the answer", None))
         elif a.kind == "wrong":
@@ -103,11 +134,18 @@ def triage(code: str, rows: list[dict], text: str, corrected: set[str]) -> list[
         elif street not in people:
             out.append((street, a, "maintainer: not a person-with-no-namesake street, so what the answer names (person, place, thing) is a judgement", None))
         else:
-            out.append((street, a, "accept", correction(code, street, people[street], a)))
+            lang = langs.get(street, langs.get("", "")) if a.description else "en"
+            en = english.get(street, "")
+            if not lang:
+                out.append((street, a, f"ask: which language is the description in? --lang '{street}=nl' (en, nl or fy)", None))
+            elif lang != "en" and not en:
+                out.append((street, a, f"ask: give the description in English: --en '{street}=...'", None))
+            else:
+                out.append((street, a, "accept", correction(code, street, people[street], a, lang, en)))
     return out
 
 
-def ingest(name: str, write: bool) -> int:
+def ingest(name: str, write: bool, langs: dict | None = None, english: dict | None = None) -> int:
     code = gem.code_of(name)
     path = RS.sheet_path(code)
     if not path.exists():
@@ -116,7 +154,7 @@ def ingest(name: str, write: bool) -> int:
     rows = _json.loads((config.ENRICHED / "streets_final.json").read_text())
     cpath = knowledge.gemeente_dir(code) / "corrections.json"
     data = knowledge.read_json(cpath, {"corrections": []})
-    results = triage(code, rows, path.read_text(), {c["street"] for c in data["corrections"]})
+    results = triage(code, rows, path.read_text(), {c["street"] for c in data["corrections"]}, langs, english)
     new = [c for *_, c in results if c]
     for street, a, outcome, c in results:
         print(f"{street:32} {outcome}\n{'':32} answer: {a.raw[:100]}" + (f"\n{'':32} -> {c['entity_label']} ({c['subcategory']}), confidence {c['confidence']}" if c else ""))
@@ -164,6 +202,8 @@ def check_sheet(base: str, head: str) -> tuple[list[str], list[str]]:
             notes.append(f"{street}: marked as wrong ({a.description or 'no reason given'}); a maintainer decides what it is instead")
         elif a.kind == "guess":
             notes.append(f"{street}: a guess ({a.name}); it will not be applied without a second indication")
+        elif a.kind == "nothing":
+            notes.append(f"{street}: the answer says they do not know; nothing to apply")
         elif not a.url:
             notes.append(f"{street}: no source link; it will be recorded as local knowledge, unverified (tier 2)")
     return errors, notes
@@ -274,10 +314,18 @@ def validate_changed(ref: str) -> int:
 def main(args):
     if "--validate-changed" in args:
         return validate_changed(args[args.index("--validate-changed") + 1])
-    names = [a for a in args if a != "--write"]
-    if len(names) != 1:
-        sys.exit(__doc__)
-    return ingest(names[0], "--write" in args)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("gemeente")
+    ap.add_argument("--write", action="store_true")
+    ap.add_argument("--lang", action="append", default=[], metavar="[STREET=]CODE", help="the language of a description (without STREET: of all others)")
+    ap.add_argument("--en", action="append", default=[], metavar="STREET=TEXT", help="the English for a description")
+    opts = ap.parse_args(args)
+    langs = dict(v.rsplit("=", 1) if "=" in v else ("", v) for v in opts.lang)
+    if bad := sorted(set(langs.values()) - set(localized.LANGUAGES)):
+        ap.error(f"--lang: unknown language {', '.join(bad)} (use {', '.join(localized.LANGUAGES)})")
+    if any("=" not in v for v in opts.en):
+        ap.error("--en needs STREET=TEXT")
+    return ingest(opts.gemeente, opts.write, langs, dict(v.split("=", 1) for v in opts.en))
 
 
 if __name__ == "__main__":

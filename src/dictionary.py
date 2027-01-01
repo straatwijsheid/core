@@ -109,6 +109,8 @@ TEXT_BY_LANGUAGE = (
     "keyed by language: `{\"en\": \"Seafarers\", \"nl\": \"Zeevaarders\"}`. `en` is required; `nl` (Dutch) and `fy` (Frisian) are optional and fall back to English; "
     "no other keys are accepted. In `streets_final.json`, the CSV files and the map, the plain field holds the English and a translation, where there is one, "
     "is a field of its own with the language added (`entity_description_nl`, `buurt_theme_fy`, `theme_nl`). Street, buurt and gemeente names are not translated."
+    "\n\nA namesake's `entity_label` is its identity and stays English. The map shows its Dutch or Frisian name, where it differs, from the knowledge "
+    "repository's `global/namesake_names.json`: `{\"thing\": {\"Birch\": {\"nl\": \"Berk\"}}}`, by category and English name."
 )
 
 CSV_STREETS = ["gemeente", "gemeente_code", "street", "wijk", "buurt", "category", "subcategory", "entity_label", "entity_description", "evidence_tier",
@@ -219,6 +221,7 @@ KNOWLEDGE_FILES = {
     "common_compounds.txt": "Street names that are ordinary compounds, one per line.",
     "rule_exclusions.json": "Rule proposals reviewed and rejected: rule to `{street: reason}`.",
     "wrong_namesakes.json": "Street name without its road word to the automatically matched labels that are wrong (`wrong`), the reviewed answer (`category`, `subcategory`, `label`, `description`; none: a person who is not identified) and why.",
+    "namesake_names.json": "Namesakes' names in Dutch and Frisian, where they differ from the English `entity_label`: category to English name to `{\"nl\": ..., \"fy\": ...}`. The map shows them; the English name stays the namesake's identity.",
     "rules_status.json": "`disabled`: rule to a dated reason; a disabled rule is left out of runs that name no rule.",
     "theme_labels.json": "Plain-language names of street kinds, used to word derived buurt themes.",
     "osm_entity_kinds.json": "Reviewed `[category, subcategory, description]` for Wikidata items that OpenStreetMap etymology tags point to.",
@@ -330,6 +333,9 @@ def verify_themes(themes: list[dict]) -> list[str]:
     return problems
 
 
+OPTIONAL_KNOWLEDGE_FILES = {"namesake_names.json"}    # display only: without it the map shows the English names
+
+
 def verify_code() -> list[str]:
     """The dictionary against the code: CSV columns, override fields, the sources the map labels, every layer and every knowledge file."""
     import export_csv
@@ -349,7 +355,7 @@ def verify_code() -> list[str]:
     g = config.GLOBAL
     if g.exists():
         problems += [f"knowledge/global file not documented: {p.name}" for p in sorted(g.iterdir()) if p.is_file() and p.name not in KNOWLEDGE_FILES]
-        problems += [f"documented knowledge file missing: {k}" for k in KNOWLEDGE_FILES if not (g / k).exists()]
+        problems += [f"documented knowledge file missing: {k}" for k in KNOWLEDGE_FILES if k not in OPTIONAL_KNOWLEDGE_FILES and not (g / k).exists()]
     return problems
 
 

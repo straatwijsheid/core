@@ -127,7 +127,7 @@ if shutil.which("node"):
              'const P = swPopup([{id:"gm0001",name:"Ergens",rv:"x/REVIEW.md"}], {sheetBase:"https://s/", formUrl:"https://f/"}, I);'
              'const named = {properties:{n:"A<straat",g:"gm0001",t:1,e:"X",d:"desc",c:"person",s:"writer",f:0.9,l:"high",b:"wikidata",u:"https://u/"}};'
              'const grey = {properties:{n:"B",g:"gm0001",t:5,a:"anchor"}};'
-             'named.properties.d_nl = "omschrijving";'
+             'named.properties.d_nl = "omschrijving"; named.properties.e_nl = "Naam";'
              'const en = [P.tpl(named), P.tpl(named, true), P.tpl(grey)];'
              'I.lang = "fy";'
              'console.log(JSON.stringify([...en, P.tpl(named)]));')
@@ -136,7 +136,7 @@ if shutil.which("node"):
     assert "<a " not in brief and "Evidence tier 1: one" in brief                 # a tooltip has no links
     assert "https://s/x/REVIEW.md#anchor" in unknown and "unknown" in unknown
     # another language: its own words, and the Dutch description where there is no Frisian one
-    assert "Nei alle gedachten ferneamd nei: <b>X</b> &mdash; omschrijving" in frisian and "persoan/writer" in frisian and "desc" not in frisian
+    assert "Nei alle gedachten ferneamd nei: <b>Naam</b> &mdash; omschrijving" in frisian and "persoan/writer" in frisian and "desc" not in frisian
 
 # staging marks the page, and refuses a page it cannot mark
 marked = stage_map.mark(html)

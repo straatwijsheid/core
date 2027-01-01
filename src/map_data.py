@@ -12,6 +12,7 @@ import shapely
 
 import config
 import gemeenten
+import knowledge
 import localized
 import overrides
 import review_sheet
@@ -79,6 +80,17 @@ def translated(row) -> dict:
     return out
 
 
+def namesake_names() -> dict:
+    """The namesakes' names in Dutch and Frisian, where they differ from the English `entity_label`: {category: {English: {"nl": ...}}}, from the
+    knowledge repository's global/namesake_names.json. The English name stays the namesake's identity; these are only for showing it."""
+    return knowledge.read_json(knowledge.global_dir() / "namesake_names.json", {})
+
+
+def translated_name(names: dict, category: str, entity: str) -> dict:
+    """`e_nl`, `e_fy` for a street's namesake, only where there are any: the map falls back to `e`."""
+    return {f"e_{l}": v for l, v in names.get(category, {}).get(entity, {}).items() if l in localized.OPTIONAL}
+
+
 def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten):
     """(buurt features, street features) per gemeente, the colour palette the street features index into, and the review sheets found."""
     bfeats = {g: [] for g in gemeente_codes}
@@ -100,6 +112,7 @@ def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
         return palette.index(c)
 
     feats = {g: [] for g in gemeente_codes}
+    names = namesake_names()
     # which streets a gemeente's published review sheet asks about, and under which heading: read from the sheet, so a popup link never
     # points at a street that is not there
     sheets = {}
@@ -138,6 +151,7 @@ def build_features(streets, buurten, themes, gemeente_codes, analyzed_gemeenten)
         props = {"n": row["name"], "k": color_index(color), **({"w": W[row["way_class"]]} if W.get(row.get("way_class")) else {}), "e": entity, "c": row["category"], "s": subcat or "",
                  "f": conf, "l": "high" if (conf or 0) >= 0.75 else "medium" if (conf or 0) >= 0.5 else "low",
                  "b": basis(row), "t": int(row["evidence_tier"])}
+        props.update(translated_name(names, row["category"], entity))
         for key, field in (("d", "entity_description"), ("u", "source_url")):
             if isinstance(row[field], str) and row[field]:
                 props[key] = row[field]

@@ -89,6 +89,13 @@ def test_corrections_checked():
     assert I.check_corrections("{nope")[0].startswith("not valid JSON")
 
 
+def test_namesake_names_checked():
+    assert I.check_names(json.dumps({"thing": {"Birch": {"nl": "Berk", "fy": "Bjirk"}}})) == []
+    for bad in ({"tree": {"Birch": {"nl": "Berk"}}}, {"thing": {"Birch": "Berk"}}, {"thing": {"Birch": {"en": "Birch"}}}, {"thing": {"Birch": {"nl": ""}}}, []):
+        assert I.check_names(json.dumps(bad)), bad
+    assert I.check_names("{nope")
+
+
 def test_the_layer_must_match_the_corrections():
     entry = {"gemeente": "G", "street": "S", "category": "person", "subcategory": "writer_poet", "entity_label": "X",
              "entity_description": {"en": "poet", "nl": "dichter"}, "confidence": 0.9, "reason": {"en": "r", "nl": "reden"}}

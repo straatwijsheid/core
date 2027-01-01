@@ -122,6 +122,8 @@ The themes, flat (`src/export_csv.py`); `subthemes` is not exported.
 | `entity_description` | text by language | A short description of the namesake: a Wikidata description, or ours. For species, `<Latin name>; Dutch name '<stem>'`. A description saying "only the kind of namesake is asserted" marks a kind-only label. Stored as an object by language, `{"en": ..., "nl": ..., "fy": ...}`: see [text by language](#text-by-language). |
 | `confidence` | number 0 to 1 | The source's own score for this classification. Not a probability and not comparable across sources; the map words it as high (0.75 or more), medium (0.5 or more) or low. See [confidence](#confidence). |
 | `reason` | text by language | Why. Required: a correction without a reason is not accepted. Stored as an object by language, `{"en": ..., "nl": ..., "fy": ...}`: see [text by language](#text-by-language). |
+| `source_lang` | text or absent | The language of the external source the facts come from (`nl`). Absent: there is none, or it is not known. |
+| `text_from` | object or absent | `{field: {language: {"lang", "hash"}}}` for `entity_description` and `reason`: which language a translation was written from, and the first 8 hex characters of the SHA-256 of that text then. A language not listed was written from the source or our own research. See `src/text_origin.py`. |
 | `source_url` | text or absent | A link the contributor gave as the source (a review-sheet answer's link). It is shown as the street's `[source]` and does not make the entry tier 1. |
 | `from_osm` | true or absent | Take the namesake (label, description, Wikidata link) from the street's OpenStreetMap etymology record, keeping the kind given here; the source becomes `osm_etymology` (tier 1). |
 

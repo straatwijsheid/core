@@ -68,11 +68,14 @@ def test_bare_surname():
             row("A", "Daltonstraat", "person", "unspecified_individual", source="wikidata_surname_only")]
     rows += [row("A", f"S{i}", "person", "scientist", f"Sci {i}") for i in range(3)]
     out = {o.street: o for o in surnames.resolve(ctx(rows))}
-    assert out["Molenstraat"].category == "place" and out["Molenstraat"].subcategory == "local_landscape_feature"
+    assert "Molenstraat" not in out                                    # no guesses for names that are not listed
     assert out["Daltonstraat"].entity_label == "John Dalton"
     # same famous surname in a buurt with no scientists: not asserted
     lone = [row("A", "Daltonstraat", "person", "unspecified_individual", source="wikidata_surname_only")]
     assert surnames.resolve(ctx(lone)) == []
+    # the listed name with another road word is the same surname; a surname listed for two people is not carried over
+    find = surnames.lookup({"Tromplaan": ("nav", "Tromp"), "Bachlaan": ("mus", "J.S. Bach"), "Bachweg": ("mus", "C.P.E. Bach")})
+    assert find("Trompstraat") == ("nav", "Tromp") and find("Bachstraat") is None and find("Bachweg") == ("mus", "C.P.E. Bach")
 
 
 def test_harmonise_same_name():

@@ -57,14 +57,13 @@ def test_further_checks_keep_answers():
 
 def test_sections_and_each_street_once():
     rows = [_row("Banstraat")]
-    held = {"places": [("Lindenlaan", "place: city (Linden)", "place: foreign town", "n"), ("Banstraat", "x", "y", "")],
-            "surnames": [("Molen", "person", "place: local", "")]}
+    held = {"places": [("Lindenlaan", "place: city (Linden)", "place: foreign town", "n"), ("Banstraat", "x", "y", "")]}
     themed = [dict(_row("Dorpstraat", tier=4), source="buurt_theme_fallback", category="place", subcategory="foreign_town"), _row("Banstraat")]
-    text = R.render("G", R.candidates(rows, "GM1"), {}, [], {"Molen": "een molen", "Lindenlaan": "ja"}, held, themed)
+    text = R.render("G", R.candidates(rows, "GM1"), {}, [], {"Lindenlaan": "ja"}, held, themed)
     assert text.count("| Banstraat |") == 1                                                 # asked in the first section only
-    for title in (R.S_PERSONS[0], R.S_PLACES[0], R.S_SURNAMES[0], R.S_THEME[0]):
+    for title in (R.S_PERSONS[0], R.S_PLACES[0], R.S_THEME[0]):
         assert f"## {title}" in text
-    assert R.parse_answers(text) == {"Molen": "een molen", "Lindenlaan": "ja"} and R.ORPHANS not in text
+    assert R.parse_answers(text) == {"Lindenlaan": "ja"} and R.ORPHANS not in text
     assert "Uw antwoord (Your answer)" in text and "Welkom!" in text
 
 
@@ -109,7 +108,7 @@ def test_placements_match_github_anchors_and_the_sheet():
     seen = {}
     assert [R.anchor("Zuid", seen), R.anchor("Zuid", seen)] == ["zuid", "zuid-1"]
     rows = [_row("Banstraat", buurt="Noord"), _row("Cortstraat", buurt="Zuid")]
-    held = {"places": [("Lindenlaan", "a", "b", "")], "surnames": []}
+    held = {"places": [("Lindenlaan", "a", "b", "")]}
     text = R.render("G", R.candidates(rows, "GM1"), {}, [], {"Oudstraat": "een antwoord"}, held, [])
     assert R.placements(text) == {"Banstraat": "noord-g", "Cortstraat": "zuid-g",
                                   "Lindenlaan": "is-dit-wel-een-plaats-is-this-really-a-place"}   # an answer-only street is not asked about

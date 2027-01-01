@@ -7,7 +7,7 @@
   python src/review_sheet.py --all --inputs F.json.gz   # regenerate from that file, without the build (what the knowledge repository's workflow does)
 
 The sheet is Dutch first, English beside it (bilingual headers). Sections: streets read as a person with no namesake (per buurt), further
-checks, place readings and surname readings that the switched-off rules would change (`wikidata_place_review`, `bare_surname`), streets
+checks, place readings that a switched-off rule would change (`wikidata_place_review`), streets
 whose name we have only inferred (tier 4 with a namesake: the map names it, but nothing confirms it), unconfirmed automatic matches
 (rules/unconfirmed.py), and streets whose kind rests on the buurt's theme alone. A street is asked about once, in the first section that claims it.
 
@@ -45,9 +45,6 @@ S_EXTRA = ("Nog te controleren (Further checks: already labelled, but they look 
 S_PLACES = ("Is dit wel een plaats? (Is this really a place?)",
             "Wikidata koppelde deze naam aan een plaats, maar dat lijkt onjuist of misleidend. Ons voorstel is nog niet toegepast. "
             "*Wikidata matched these names to a place that looks wrong or misleading; our proposal is not applied yet. Is the street named after a place, and which?*\n")
-S_SURNAMES = ("Achternaam of gewoon woord? (Surname or ordinary word?)",
-              "Deze naam staat in Wikidata als achternaam, maar is ook een gewoon woord. Ons voorstel is nog niet toegepast. "
-              "*These names are in Wikidata as a family name but are also ordinary words; our proposal is not applied yet. Which is it, and who if a person?*\n")
 S_INFERRED = ("Naam afgeleid, graag bevestigen (Name inferred: please confirm)",
               "Hier noemt de kaart een naamgever die we alleen hebben afgeleid, bijvoorbeeld uit de straten eromheen of een onzekere overeenkomst. "
               "Klopt dat? *The map names a namesake here that we have only inferred, for example from the surrounding streets or an uncertain match. Is it right?*\n")
@@ -180,7 +177,7 @@ def render(name: str, by: dict[str, list[dict]], notes: dict, extra: list[dict],
            held: dict[str, list[tuple]] | None = None, themed: list[dict] | None = None, settled: set[str] = frozenset(), inferred: list[dict] | None = None,
            unconfirmed: list[dict] | None = None) -> str:
     """The sheet text. `notes`: street -> our note; `extra`: further checks ({street, buurt, question}); `answers`: street -> answer to keep;
-    `held`: {"places": [...], "surnames": [...]} of (street, now, proposal, note); `themed`: streets read from the buurt theme only;
+    `held`: {"places": [...]} of (street, now, proposal, note); `themed`: streets read from the buurt theme only;
     `inferred`: streets whose namesake is only inferred; `unconfirmed`: streets with an unconfirmed automatic match.
     A street appears once: in the first section that asks about it. `settled`: streets that already have a correction; an answer for one of those
     that is no longer asked about is dropped instead of being kept in the last section."""
@@ -212,7 +209,7 @@ def render(name: str, by: dict[str, list[dict]], notes: dict, extra: list[dict],
         out.extend(table(["Straat (Street)", "Buurt", "Vraag (Question)", ANSWER], [
             f"| {cell(x['street'])} | {cell(x['buurt'])} | {cell(x['question'])} |{tail(answer(x['street']))}" for x in extra]))
         out.append("")
-    for key, section in (("places", S_PLACES), ("surnames", S_SURNAMES)):
+    for key, section in (("places", S_PLACES),):
         items = [h for h in (held or {}).get(key, []) if h[0] not in asked]
         asked |= {h[0] for h in items}
         if items:
@@ -250,13 +247,13 @@ def render(name: str, by: dict[str, list[dict]], notes: dict, extra: list[dict],
 
 
 def held_proposals(rows: list[dict]) -> dict[str, dict[str, list[tuple]]]:
-    """The proposals of the rules that are switched off until reviewed (rules_status.json), as {gemeente_code: {"places"|"surnames": [(street, now, proposal, note)]}}."""
+    """The proposals of the rules that are switched off until reviewed (rules_status.json), as {gemeente_code: {"places": [(street, now, proposal, note)]}}."""
     import reconcile
-    from rules import place_review, surnames
+    from rules import place_review
     from rules.base import Context
     ctx = Context.load(final=reconcile.compute_final())
-    out: dict = collections.defaultdict(lambda: {"places": [], "surnames": []})
-    for key, rule in (("places", place_review.review), ("surnames", surnames.resolve)):
+    out: dict = collections.defaultdict(lambda: {"places": []})
+    for key, rule in (("places", place_review.review),):
         for o in rule(ctx):
             cur = ctx.rows.get(o.key)
             if cur is not None and kind(cur) != kind(o):

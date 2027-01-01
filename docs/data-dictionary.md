@@ -318,7 +318,7 @@ Layers are applied in this order; a later one wins on the same street. `legacy_h
 | 10 | `directional_road` | <Place>se<road> streets -> the place they lead to |
 | 11 | `species` | generic plant/animal description -> the actual species |
 | 12 | `label_cleanup` | saint labels that repeat the road word (Saint Janstraat -> Saint John) |
-| 13 | `bare_surname` | Wikidata family-name-only matches, resolved with the buurt's naming theme |
+| 13 | `bare_surname` | Wikidata family-name-only matches on a well-known surname the buurt backs -> that person |
 | 14 | `same_name_harmonise` | same name, different class, no buurt support -> the majority class |
 | 15 | `person_consensus` | unidentified person streets take the kind of person the buurt supports |
 | 16 | `theme_forced_name_fit` | labels forced by a buurt theme need support from the name itself |

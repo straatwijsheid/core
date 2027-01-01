@@ -104,6 +104,25 @@ The five numbers are the streets at evidence tier 1 to 5. A gemeente in the map 
 
 Like the name lists, this is a contract with another repository: a v1 file only ever gains fields. Written by `write_stats` in `src/map_data.py` and tested in `tests/test_map_lookup.py`.
 
+## Adding a data credit
+
+OpenStreetMap, CBS/PDOK and Wikidata are always in the footer. A gemeente whose own data we use is added only while its streets or buurt colours are on screen. To add one:
+
+1. **Check the terms** of the dataset: its licence and the credit it asks for.
+2. **Knowledge repository:** give the entries `"source": "gemeente_data"` and a `source_url`, and describe the dataset, its terms and what we took from it in `ATTRIBUTION.md`.
+3. **The map:** add the gemeente's code and credit text to `GEMEENTE_CREDITS` in [map_data.py](../src/map_data.py), for example `"GM0599": "Gemeente Rotterdam (CC-BY 4.0)"`. The build stops if a street with `gemeente_data` belongs to a gemeente that is not listed.
+4. **The written lists**, which nothing checks:
+   - [NOTICE.md](../NOTICE.md): a row in the source table, and the name in the "Attribution line" section
+   - [README.md](../README.md): the licence paragraph
+   - `NOTES` in [stage_map.py](../src/stage_map.py)
+   - the `gemeente_data` text in [dictionary.py](../src/dictionary.py), then `python src/dictionary.py --write`
+5. **Check it:** build the map, and see that the credit appears over that gemeente and goes away elsewhere.
+
+What this does not cover:
+
+- **Other kinds of source** (a province, a local history society): only `gemeente_data` is recognised, so these need new code.
+- **Data other than street answers:** the build looks only at streets' `source`. A gemeente from which we take only something else, such as its buurt themes, gets no credit and no warning. Rotterdam's themes are covered because its streets use its data too.
+
 ## Building and checking it
 
 ```bash

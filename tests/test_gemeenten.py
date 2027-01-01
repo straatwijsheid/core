@@ -78,6 +78,16 @@ def test_register_is_idempotent_and_never_overwrites():
             pass
 
 
+def test_shard_lookup_sees_a_gemeente_registered_after_the_first_lookup():
+    import knowledge
+    with Tmp():
+        assert knowledge.code_of_shard(knowledge.gemeente_dir("GM0772")) == "GM0772"
+        new = knowledge.config.KNOWLEDGE / "gemeenten" / "groningen" / "test"
+        assert knowledge.code_of_shard(new) is None
+        gemeenten.register("GM0001", "Test", "Groningen")
+        assert knowledge.code_of_shard(new) == "GM0001"
+
+
 def test_the_real_registry_is_consistent():
     """The curated registry in the knowledge repository (skipped without the checkout): unique codes, a province each, a slug-unique shard per gemeente."""
     import _need_knowledge  # noqa: F401

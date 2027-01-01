@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 
 import config
@@ -50,10 +51,16 @@ def gemeente_dir(gemeente: str) -> Path:
     return config.KNOWLEDGE / "gemeenten" / slug(province_of(gemeente)) / slug(name)
 
 
+@lru_cache(maxsize=8)
+def _codes_by_dir(registry: str, mtime_ns: int) -> dict[Path, str]:
+    """Shard directory -> gemeentecode, built once per version of the registry: building it for every lookup dominated reconcile."""
+    return {gemeente_dir(c): c for c in gemeenten.index()}
+
+
 def code_of_shard(d: Path) -> str | None:
     """The gemeentecode a shard directory belongs to (None for a directory the registry does not know)."""
-    by_dir = {gemeente_dir(c): c for c in gemeenten.index()}
-    return by_dir.get(d)
+    registry = gemeenten.path()
+    return _codes_by_dir(str(registry), registry.stat().st_mtime_ns).get(d) if registry.exists() else None
 
 
 def shard_dirs() -> list[Path]:

@@ -12,7 +12,7 @@
   4 themes     src/themes.py             derive buurt themes for buurten that have none, then reconcile again so the themes act
   5 osm        src/osm_etymology.py      refresh OpenStreetMap etymology tags (--refresh-osm)
   6 rules      src/rules/run.py          check (print what each rule proposes) or --apply-rules to write them
-  7 outputs    analyze, build_map, export_csv, kpis (output/KPIS.json.gz), tier statistics
+  7 outputs    reconcile, then analyze, build_map, export_csv and kpis (output/KPIS.json.gz) side by side, tier statistics
 
 Rules that need review (corrections, vocabulary exclusions) stay a human step: by default stage 6 only *checks*.
 """
@@ -25,6 +25,8 @@ import json
 import os
 import subprocess
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,23 +71,47 @@ def stage_rules(apply=(), accept_effects=False):
         run(SRC / "rules" / "run.py", "--check")
 
 
+def run_together(*jobs):
+    """Run scripts that do not read each other's output side by side. Each one's messages are printed in one piece when it finishes.
+    A failure does not stop the others; it is raised once all of them are done."""
+    def one(args):
+        t = time.monotonic()
+        r = subprocess.run([PY, *map(str, args)], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        return args, r, time.monotonic() - t
+
+    print("\nrunning together: " + ", ".join(Path(a[0]).name for a in jobs), flush=True)
+    failed = []
+    with ThreadPoolExecutor(len(jobs)) as pool:
+        for n, done in enumerate(as_completed([pool.submit(one, a) for a in jobs]), 1):
+            args, r, secs = done.result()
+            print("\n$", " ".join(str(a) for a in args), f"  ({n}/{len(jobs)}, {secs:.0f}s)")
+            print(r.stdout, end="", flush=True)
+            if r.returncode:
+                failed.append(r)
+    if failed:
+        for r in failed:
+            print(f"FAILED (exit {r.returncode}): {Path(r.args[1]).name}", flush=True)
+        raise subprocess.CalledProcessError(failed[0].returncode, failed[0].args)
+
+
 def stage_outputs():
     run(SRC / "reconcile.py")
-    run(SRC / "analyze.py")
-    run(SRC / "build_map.py")      # also writes output/PROVENANCE.json (code + knowledge commits, OSM snapshot dates)
-    run(SRC / "export_csv.py")
-    stage_kpis()
+    jobs = [(SRC / "analyze.py",),
+            (SRC / "build_map.py",),      # also writes output/PROVENANCE.json (code + knowledge commits, OSM snapshot dates)
+            (SRC / "export_csv.py",),
+            kpis_job()]
+    run_together(*[j for j in jobs if j])
     tiers()
 
 
-def stage_kpis():
+def kpis_job():
     """output/KPIS.json.gz describes this build: it is attached to the release and the next release compares against it, so it is
     never left over from an earlier build."""
+    (config.OUTPUT / "KPIS.json.gz").unlink(missing_ok=True)
     if (config.ENRICHED / "osm_etymology.json").exists():
-        run(SRC / "kpis.py")
-    else:
-        (config.OUTPUT / "KPIS.json.gz").unlink(missing_ok=True)
-        print("\nno KPIS.json.gz: there are no OpenStreetMap etymology tags yet (python src/pipeline.py rebuild --refresh-osm)")
+        return (SRC / "kpis.py",)
+    print("\nno KPIS.json.gz: there are no OpenStreetMap etymology tags yet (python src/pipeline.py rebuild --refresh-osm)")
+    return None
 
 
 def stage_bootstrap(clone=True):

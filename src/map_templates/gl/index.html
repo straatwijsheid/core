@@ -11,8 +11,8 @@ __STYLE__</style>
 <body>
 <div id="map"></div>
 __BODY__
-<button type="button" id="sw-zoomin" hidden>Zoom in to see streets</button>
-<div id="sw-error" role="alert" hidden><span id="sw-error-text">The street data could not be loaded.</span> <button type="button" id="sw-reload">Reload</button></div>
+<button type="button" id="sw-zoomin" data-i18n="map.zoomHint" hidden>Zoom in to see streets</button>
+<div id="sw-error" role="alert" hidden><span id="sw-error-text" data-i18n="error.load">The street data could not be loaded.</span> <button type="button" id="sw-reload" data-i18n="error.reload">Reload</button></div>
 <script src="assets/vendor/pmtiles.js"></script>
 <script type="application/json" id="sw-settings">__SETTINGS__</script>
 <script type="module">

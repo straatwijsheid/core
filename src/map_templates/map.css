@@ -64,6 +64,13 @@ html, body { font-family: var(--sw-font-body); }
 .sw-band a { display: flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font: 800 17px/1 var(--sw-font-heading); }
 .sw-band a:hover, .sw-band a:focus { color: #fff; text-decoration: underline; }
 .sw-band svg { width: 14px; height: 22px; flex: none; }
+#sw-lang { margin-left: auto; display: flex; gap: 2px; }
+#sw-lang[hidden] { display: none; }
+#sw-lang button {
+  font: 700 12px var(--sw-font-body); color: #fff; background: none; border: 0; border-radius: var(--sw-radius-sm);
+  min-width: 30px; min-height: 26px; padding: 0 5px; cursor: pointer;
+}
+#sw-lang button[aria-pressed="true"] { background: #ff6a13; color: #1b1f2a; }
 
 #gm-panel b, .sw-pop b, #sw-tap b { font-weight: 700; }
 .sw-pop label { margin: 0; cursor: pointer; }
@@ -127,6 +134,7 @@ html, body { font-family: var(--sw-font-body); }
   .sw-foot, #sw-key, .gm-hint-click { display: none; }
   #gm-panel { top: 8px; left: 8px; right: 8px; width: auto; }
   .sw-band { padding: 5px 12px 4px; }
+  #sw-lang button { min-width: 40px; min-height: 36px; }
   #gm-q, #gm-filter { min-height: 44px; font-size: 16px; }    /* 16px: iOS does not zoom the page on focus */
   .sw-chip, .sw-linklike { min-height: 40px; }
   #gm-panel .gm-body { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; padding-bottom: 6px; }   /* tags and the list link share a row */

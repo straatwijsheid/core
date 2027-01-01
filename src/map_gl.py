@@ -23,6 +23,7 @@ from pathlib import Path
 import config
 import map_page
 import tiles
+from map_style import SUBGROUPS
 
 VENDOR = Path(__file__).resolve().parent / "map_vendor"
 TEMPLATES = map_page.TEMPLATES / "gl"
@@ -58,21 +59,32 @@ def search_files(index: dict, site_data: Path) -> str:
     return f"data/search.json?v={write(site_data / 'search.json', names)}"
 
 
+def strings(render: dict) -> dict:
+    """strings.json with the English of the wording that lives in Python (tiers, basis, legend groups, tagline) put in."""
+    table = json.loads(map_page.template("strings.json"))
+    english = {"tagline": map_page.TAGLINE, "unresolved": render["unresolved"],
+               **{f"tier.{k}": v for k, v in render["tiers"].items()}, **{f"basis.{k}": v for k, v in render["basis"].items()},
+               **{f"sub.{label}": label for groups in SUBGROUPS.values() for label, _, _ in groups}}
+    for key, text in english.items():
+        table.setdefault(key, {})["en"] = text
+    return table
+
+
 def page(registry: list[dict], render: dict, initial: list[str], archive: str, archive_bytes: int, search: str, provenance_line: str) -> str:
     """The page with its placeholders filled. `archive` is the tile file's path relative to the page, `archive_bytes` its size, by which
     the page knows that the file it is reading is still the one it was built with."""
     settings = {"gemeenten": [{k: g[k] for k in ("id", "name", "streets", "bounds", "rv") if k in g} for g in registry],
-                "initial": initial, "archive": archive, "archiveBytes": archive_bytes, "streetZoom": tiles.STREET_ZOOM,
+                "initial": initial, "strings": strings(render), "archive": archive, "archiveBytes": archive_bytes, "streetZoom": tiles.STREET_ZOOM,
                 "search": search,
                 "basemap": {"url": config.TILE_URL, "credit": config.TILE_ATTRIBUTION},
-                **{k: render[k] for k in ("basis", "tiers", "unresolved", "sheetBase", "formUrl")}}
+                **{k: render[k] for k in ("sheetBase", "formUrl")}}
     # "</" cannot appear inside the inline JSON, or a name could end the script element
     data = json.dumps(settings, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     markup = map_page.panel_markup(registry, initial) + map_page.legend() + map_page.footer(escape(provenance_line))
     style = "".join(p.read_text(encoding="utf-8") for p in (map_page.DESIGN / "fonts.css", map_page.DESIGN / "tokens.css",
                                                             map_page.TEMPLATES / "map.css", TEMPLATES / "map.css"))
     fill = {"__TITLE__": "Straatwijsheid: " + map_page.TAGLINE, "__HEAD__": map_page.seo_head() + map_page.icon_head(),
-            "__STYLE__": style, "__SCRIPT__": map_page.template("popup.js") + (TEMPLATES / "map.js").read_text(encoding="utf-8"),
+            "__STYLE__": style, "__SCRIPT__": map_page.template("i18n.js") + map_page.template("popup.js") + (TEMPLATES / "map.js").read_text(encoding="utf-8"),
             "__BODY__": markup, "__SETTINGS__": data}
     parts = re.split("(" + "|".join(fill) + ")", (TEMPLATES / "index.html").read_text(encoding="utf-8"))
     return "".join(fill.get(part, part) for part in parts)       # one pass: nothing filled in is scanned for placeholders again

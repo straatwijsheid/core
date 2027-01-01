@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import map_data
+import map_gl
 import map_page
 import overrides
 
@@ -17,8 +18,9 @@ for note in ("kept as-is; theme present but not strong enough", "derived by the 
 if not shutil.which("node"):
     print("ok (node not found: popup text not checked)")
     sys.exit(0)
-script = map_page.template("popup.js") + """
-var t = swPopup([], {tiers: {2: "t2", 4: "t4"}, basis: {}, unresolved: "u", sheetBase: "s", formUrl: "f"}).tpl;
+words = map_gl.strings({"tiers": {"2": "t2", "4": "t4"}, "basis": {}, "unresolved": "u"})
+script = map_page.template("i18n.js") + map_page.template("popup.js") + f"\nvar I = swI18n({json.dumps(words)}, 'en');" + """
+var t = swPopup([], {sheetBase: "s", formUrl: "f"}, I).tpl;
 var r = "See <b> (https://example.org/a.pdf): taken";
 var named = {properties: {n: "A", g: "gm1", e: "X", c: "place", s: "", t: 2, b: "claude_knowledge", r: r}};
 var unnamed = {properties: {n: "B", g: "gm1", t: 4, c: "unresolved", r: r}};

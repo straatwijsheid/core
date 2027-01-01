@@ -121,15 +121,22 @@ if shutil.which("node"):
 
 # the popup text (needs node, which CI has)
 if shutil.which("node"):
-    probe = (map_page.template("popup.js") +
-             'const P = swPopup([{id:"gm0001",name:"Ergens",rv:"x/REVIEW.md"}], {tiers:{1:"one",5:"five"}, basis:{wikidata:"Wikidata match"}, unresolved:"unknown", sheetBase:"https://s/", formUrl:"https://f/"});'
+    words = map_gl.strings({"tiers": {"1": "one", "5": "five"}, "basis": {"wikidata": "Wikidata match"}, "unresolved": "unknown"})
+    probe = (map_page.template("i18n.js") + map_page.template("popup.js") +
+             f'const I = swI18n({json.dumps(words)}, "en");'
+             'const P = swPopup([{id:"gm0001",name:"Ergens",rv:"x/REVIEW.md"}], {sheetBase:"https://s/", formUrl:"https://f/"}, I);'
              'const named = {properties:{n:"A<straat",g:"gm0001",t:1,e:"X",d:"desc",c:"person",s:"writer",f:0.9,l:"high",b:"wikidata",u:"https://u/"}};'
              'const grey = {properties:{n:"B",g:"gm0001",t:5,a:"anchor"}};'
-             'console.log(JSON.stringify([P.tpl(named), P.tpl(named, true), P.tpl(grey)]));')
-    full, brief, unknown = json.loads(subprocess.run(["node", "-e", probe], check=True, capture_output=True, text=True).stdout)
+             'named.properties.d_nl = "omschrijving";'
+             'const en = [P.tpl(named), P.tpl(named, true), P.tpl(grey)];'
+             'I.lang = "fy";'
+             'console.log(JSON.stringify([...en, P.tpl(named)]));')
+    full, brief, unknown, frisian = json.loads(subprocess.run(["node", "-e", probe], check=True, capture_output=True, text=True).stdout)
     assert "A&lt;straat" in full and "Likely named after: <b>X</b>" in full and "[source]" in full and "Suggest a correction" in full
     assert "<a " not in brief and "Evidence tier 1: one" in brief                 # a tooltip has no links
     assert "https://s/x/REVIEW.md#anchor" in unknown and "unknown" in unknown
+    # another language: its own words, and the Dutch description where there is no Frisian one
+    assert "Nei alle gedachten ferneamd nei: <b>X</b> &mdash; omschrijving" in frisian and "persoan/writer" in frisian and "desc" not in frisian
 
 # staging marks the page, and refuses a page it cannot mark
 marked = stage_map.mark(html)

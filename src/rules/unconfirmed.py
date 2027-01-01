@@ -5,7 +5,7 @@ another plausible one exists. A verified Wikidata street is marked *unconfirmed*
 
 * the street's **own OpenStreetMap tag** does not name the same item;
 * a **rival** exists: another item among the first 20 search results whose label or alias is the name (or nearly), not a disambiguation,
-  family name, given name or street item;
+  family name, given name or street item, and for a person not something named after people (artwork, print, tram stop, school, crater);
 * no **same-name support**: no other street of this name has an OpenStreetMap tag for the same item, or a reviewed answer naming the same one;
 * no **neighbour support**: the streets around it do not fit the chosen item clearly better than every rival;
 * the chosen item is not **dominant**: on 10 or more wikis, and on three times as many as any rival.
@@ -37,6 +37,8 @@ CANDIDATES = config.ENRICHED / "wikidata_candidates.jsonl"
 
 # disambiguation, family and given names, category, street, road: never somebody or somewhere a street is named after
 NOT_A_NAMESAKE_TYPES = {"Q4167410", "Q101352", "Q202444", "Q12308941", "Q11879590", "Q3409032", "Q4167836", "Q79007", "Q34442"}
+# artwork, print, tram stop, primary school, crater: named after a person, so no rival for that person (core#83)
+NAMED_AFTER_PEOPLE_TYPES = {"Q179700", "Q11060274", "Q2175765", "Q9842", "Q55818"}
 NOT_A_NAMESAKE = re.compile(r"\b(street|road|straat) in\b|disambiguation|doorverwijs|family name|given name|achternaam|voornaam|familienaam", re.I)
 FAMILY = {"military": "power", "military_naval_or_politician": "power", "politician_statesman": "power", "royalty_nobility": "royal",
           "royal": "royal", "artist_visual": "art", "writer_poet": "letters", "musician_composer": "music", "scientist": "science",
@@ -62,8 +64,10 @@ def born(description) -> int | None:
 def rivals_of(core: str, hits: list[dict], chosen_qid) -> list[dict]:
     """The other items the name could just as well mean."""
     out = []
+    person = any(c["qid"] == chosen_qid and W.PERSON_QID in c["p31"] for c in hits)
+    skip = NOT_A_NAMESAKE_TYPES | (NAMED_AFTER_PEOPLE_TYPES if person else set())
     for c in hits:
-        if c["qid"] == chosen_qid or set(c["p31"]) & NOT_A_NAMESAKE_TYPES or NOT_A_NAMESAKE.search(c["description"] or ""):
+        if c["qid"] == chosen_qid or set(c["p31"]) & skip or NOT_A_NAMESAKE.search(c["description"] or ""):
             continue
         exact = fold(core) in {fold(x) for x in c["names"] + [c["match"], c["label"]]}
         if exact or W.label_similarity(core, c["label"]) >= EXACT_SIMILARITY:

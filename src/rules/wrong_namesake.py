@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 
 import config
 
@@ -25,10 +26,14 @@ PERFORMER = re.compile(r"\b(singer|actress|actor|rapper|dj|disc jockey|songwrite
 NOT_A_PERFORMER = re.compile(r"\b(playwright|poet|composer|writer)\b", re.I)
 
 
+def unaccented(text: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(ch))
+
+
 def performer_on_one_name(row: dict) -> bool:
     """The match is a performer or athlete whose whole label is the street's one word."""
     label, description = row.get("entity_label") or "", row.get("entity_description") or ""
-    return (bool(label) and " " not in label and label.lower() == core(row["street"]).lower()
+    return (bool(label) and " " not in label and unaccented(label) == unaccented(core(row["street"]))
             and bool(PERFORMER.search(description)) and not NOT_A_PERFORMER.search(description))
 
 

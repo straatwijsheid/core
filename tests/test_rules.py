@@ -151,9 +151,10 @@ def test_wrong_namesake_withdraws_a_performer_found_by_one_word():
     base = dict(gemeente_code="GM0654", category="person", subcategory="other", source="wikidata")
     rows = [dict(base, street="Tamarastraat", entity_label="Tamara", entity_description="Spanish pop singer"),
             dict(base, street="Molièrelaan", entity_label="Molière", entity_description="French playwright and actor"),
-            dict(base, street="Bruce Springsteenlaan", entity_label="Bruce Springsteen", entity_description="American singer")]
+            dict(base, street="Bruce Springsteenlaan", entity_label="Bruce Springsteen", entity_description="American singer"),
+            dict(base, street="Anemonelaan", entity_label="Anémone", entity_description="French actress")]
     out = {o.street: o for o in wrong_namesake.propose(Context(streets=[], final=rows), {})}
-    assert sorted(out) == ["Tamarastraat"] and out["Tamarastraat"].entity_label is None
+    assert sorted(out) == ["Anemonelaan", "Tamarastraat"] and out["Tamarastraat"].entity_label is None
 
 
 def test_corrections_apply_to_existing_streets_only():

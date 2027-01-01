@@ -1,6 +1,7 @@
 """Write the flat CSV exports in output/: streets_classified.csv and buurt_themes.csv."""
 import config
 import json
+import localized
 from pathlib import Path
 
 import geopandas as gpd
@@ -28,14 +29,16 @@ def main():
     for c in COLS:
         if c not in df:
             df[c] = None
-    df = df[COLS].sort_values(["gemeente", "gemeente_code", "wijk", "buurt", "street"])
+    # translations get their own column, only when some street has one; the plain column is the English
+    extra = [f"{c}_{l}" for c in ("entity_description", "buurt_theme", "notes") for l in localized.OPTIONAL if f"{c}_{l}" in df]
+    df = df[COLS + extra].sort_values(["gemeente", "gemeente_code", "wijk", "buurt", "street"])
     df.to_csv(OUT / "streets_classified.csv", index=False)
 
     import themes as themes_mod
     themes = themes_mod.with_codes(json.loads((config.ENRICHED / "buurt_themes_full.json").read_text()))["buurten"]
-    rows = [{**{k: t.get(k) for k in ("gemeente", "gemeente_code", "buurt", "wijk", "theme", "category", "subcategory",
+    rows = [localized.flatten({**{k: t.get(k) for k in ("gemeente", "gemeente_code", "buurt", "wijk", "theme", "category", "subcategory",
                                       "confidence", "source")},
-             "example_streets": "; ".join(t.get("example_streets", []))} for t in themes]
+             "example_streets": "; ".join(t.get("example_streets", []))}, "theme") for t in themes]
     pd.DataFrame(rows).to_csv(OUT / "buurt_themes.csv", index=False)
     print(f"streets_classified.csv: {len(df)} rows; buurt_themes.csv: {len(rows)} rows")
 

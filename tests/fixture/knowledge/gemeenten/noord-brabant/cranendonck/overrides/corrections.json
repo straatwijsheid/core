@@ -7,7 +7,9 @@
    "category": "person",
    "subcategory": "monarch_statesman",
    "entity_label": "House of Orange-Nassau",
-   "entity_description": "royal house of the Dutch royal family",
+   "entity_description": {
+    "en": "royal house of the Dutch royal family"
+   },
    "confidence": 0.85,
    "source": "osm_etymology",
    "source_url": "https://www.wikidata.org/wiki/Q155483",

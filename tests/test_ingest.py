@@ -38,7 +38,7 @@ def test_triage_accepts_only_what_it_can_stand_behind():
     assert res["Banstraat"][0] == "accept"
     c = res["Banstraat"][1]
     assert (c["category"], c["subcategory"], c["entity_label"], c["confidence"]) == ("person", "musician_composer", "Jan Ban", 0.7)
-    assert "unverified" in c["reason"] and "source_url" not in c                        # no link: local knowledge, tier 2 at most
+    assert "unverified" in c["reason"]["en"] and "source_url" not in c                        # no link: local knowledge, tier 2 at most
     assert res["Cortstraat"][0].startswith("skip: a guess") and res["Dorpstraat"][0].startswith("maintainer")
     assert res["Eikenlaan"][0] == "skip: already has a correction"
     assert res["Oudstraat"][0].startswith("skip: not asked")                           # an answer for a street the sheet no longer lists

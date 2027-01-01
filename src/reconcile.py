@@ -6,6 +6,7 @@ a strongly monothematic buurt, the buurt theme wins (this is what fixes
 Pinkstraat -> "Pink" the singer, Pluvierlaan -> an unrelated person, etc.).
 """
 import config
+import localized
 import gemeenten
 import themes as themes_mod
 import json
@@ -356,6 +357,7 @@ def compute_final(exclude=(), upto: str | None = None) -> list[dict]:
         h, w = ways.get((row["gemeente_code"], row["street"]), (None, None))
         row["highway"] = h if isinstance(h, str) else None          # OSM highway type of the street
         row["way_class"] = w if isinstance(w, str) else "street"     # street | path | planned
+        localized.flatten(row, "entity_description", "notes", "buurt_theme")
     return final
 
 

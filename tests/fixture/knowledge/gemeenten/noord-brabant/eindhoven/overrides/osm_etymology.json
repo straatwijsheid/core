@@ -7,7 +7,9 @@
    "category": "person",
    "subcategory": "architect_or_historian",
    "entity_label": "Anthonis van Obbergen",
-   "entity_description": "architect, engineer",
+   "entity_description": {
+    "en": "architect, engineer"
+   },
    "confidence": 0.85,
    "source": "osm_etymology",
    "source_url": "https://www.wikidata.org/wiki/Q556068",
@@ -19,7 +21,9 @@
    "category": "person",
    "subcategory": "musician_composer",
    "entity_label": "Edward Elgar",
-   "entity_description": "English composer (1857-1934)",
+   "entity_description": {
+    "en": "English composer (1857-1934)"
+   },
    "confidence": 0.85,
    "source": "osm_etymology",
    "source_url": "https://www.wikidata.org/wiki/Q179631",
@@ -31,7 +35,9 @@
    "category": "place",
    "subcategory": "foreign_town",
    "entity_label": "Lombok Island",
-   "entity_description": "island in West Nusa Tenggara Province, Indonesia",
+   "entity_description": {
+    "en": "island in West Nusa Tenggara Province, Indonesia"
+   },
    "confidence": 0.85,
    "source": "osm_etymology",
    "source_url": "https://www.wikidata.org/wiki/Q7564",
@@ -43,7 +49,9 @@
    "category": "thing",
    "subcategory": "fauna",
    "entity_label": "Lonchura",
-   "entity_description": "genus of birds",
+   "entity_description": {
+    "en": "genus of birds"
+   },
    "confidence": 0.85,
    "source": "osm_etymology",
    "source_url": "https://www.wikidata.org/wiki/Q852860",

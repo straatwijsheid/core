@@ -10,6 +10,7 @@ import json
 from functools import lru_cache
 
 import knowledge
+import localized
 import overrides
 
 from .base import Context, Override
@@ -19,7 +20,8 @@ RULE = "corrections"
 
 @lru_cache(None)
 def entries() -> list:
-    return knowledge.load_sharded("corrections.json", "corrections")
+    rows = knowledge.load_sharded("corrections.json", "corrections")
+    return [{**e, "entity_description": localized.load(e.get("entity_description")), "reason": localized.load(e["reason"])} for e in rows]
 
 
 def apply(ctx: Context, osm_records: list | None = None) -> list[Override]:
@@ -35,5 +37,5 @@ def apply(ctx: Context, osm_records: list | None = None) -> list[Override]:
             if item:
                 label, desc, source, url = item["label"], item.get("description"), "osm_etymology", f"https://www.wikidata.org/wiki/{item['qid']}"
         out.append(Override(e["gemeente_code"], e["street"], e["category"], e.get("subcategory"), label, desc, e.get("confidence", 0.5),
-                            source=source, source_url=url, notes=f"{overrides.CORRECTION_NOTE}{e['reason']}", rule=RULE))
+                            source=source, source_url=url, notes=localized.prefixed(overrides.CORRECTION_NOTE, e["reason"]), rule=RULE))
     return out

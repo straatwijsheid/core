@@ -26,6 +26,7 @@ from dataclasses import dataclass
 import config
 import gemeenten as gem
 import knowledge
+import localized
 import review_sheet as RS
 
 WRONG = re.compile(r"^\s*(wrong|fout|onjuist|klopt niet|niet)\b\s*[:=,-]?\s*", re.I)
@@ -74,8 +75,8 @@ def person_rows(rows: list[dict], code: str) -> dict[str, dict]:
 def correction(code: str, street: str, row: dict, a: Answer) -> dict:
     sub = row.get("subcategory")
     return {"gemeente": gem.name_of(code), "street": street, "category": "person", "subcategory": sub if sub not in GENERIC else "other",
-            "entity_label": a.name, "entity_description": a.description or None, "confidence": 0.8 if a.url else 0.7,
-            "reason": f"review sheet answer: {a.raw} ({'source given' if a.url else 'local knowledge, unverified'})",
+            "entity_label": a.name, "entity_description": localized.dump(a.description or None), "confidence": 0.8 if a.url else 0.7,
+            "reason": localized.dump(f"review sheet answer: {a.raw} ({'source given' if a.url else 'local knowledge, unverified'})"),
             **({"source_url": a.url} if a.url else {})}
 
 
@@ -180,6 +181,8 @@ def check_corrections(text: str) -> list[str]:
             errors.append(f"{who}: category must be one of {', '.join((*CATEGORIES, WITHDRAWN))}")
         if e.get("category") == WITHDRAWN and (e.get("entity_label") or e.get("subcategory") or e.get("from_osm")):
             errors.append(f"{who}: an '{WITHDRAWN}' correction withdraws a wrong answer, so it cannot have a name, a subcategory or from_osm")
+        for field in ("entity_description", "reason"):
+            errors += [f"{who}: {field}: {x}" for x in localized.errors(e.get(field))]
         c = e.get("confidence")
         if c is not None and not (isinstance(c, (int, float)) and 0 <= c <= 1):
             errors.append(f"{who}: confidence must be between 0 and 1")

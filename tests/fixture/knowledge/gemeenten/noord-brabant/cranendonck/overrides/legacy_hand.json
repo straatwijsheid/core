@@ -19,7 +19,9 @@
    "category": "thing",
    "subcategory": "fauna",
    "entity_label": "Bullfinch",
-   "entity_description": "Pyrrhula pyrrhula; Dutch name 'goudvink'",
+   "entity_description": {
+    "en": "Pyrrhula pyrrhula; Dutch name 'goudvink'"
+   },
    "confidence": 0.5,
    "source": "claude_knowledge",
    "source_url": null,
@@ -31,7 +33,9 @@
    "category": "thing",
    "subcategory": "fauna",
    "entity_label": "Pack (of deer/wolves)",
-   "entity_description": "Roedel; Dutch name 'roedel'",
+   "entity_description": {
+    "en": "Roedel; Dutch name 'roedel'"
+   },
    "confidence": 0.45,
    "source": "claude_knowledge",
    "source_url": null,
@@ -55,7 +59,9 @@
    "category": "thing",
    "subcategory": "fauna",
    "entity_label": "Woodpecker",
-   "entity_description": "Picidae; Dutch name 'specht'",
+   "entity_description": {
+    "en": "Picidae; Dutch name 'specht'"
+   },
    "confidence": 0.5,
    "source": "claude_knowledge",
    "source_url": null,
@@ -127,7 +133,9 @@
    "category": "thing",
    "subcategory": "archaeology_term",
    "entity_label": "Peelland",
-   "entity_description": "Historic people or region",
+   "entity_description": {
+    "en": "Historic people or region"
+   },
    "confidence": 0.35,
    "source": "claude_knowledge",
    "source_url": null,
@@ -163,7 +171,9 @@
    "category": "thing",
    "subcategory": "occupation_guild",
    "entity_label": null,
-   "entity_description": "Trade, guild or tool term",
+   "entity_description": {
+    "en": "Trade, guild or tool term"
+   },
    "confidence": 0.35,
    "source": "claude_knowledge",
    "source_url": null,

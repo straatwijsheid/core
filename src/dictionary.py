@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import config
+import localized
 
 DOC = config.ROOT / "docs" / "data-dictionary.md"
 
@@ -43,6 +44,11 @@ STREET_FIELDS = {
     "derived_by_rule": ("text or null", "The override layer whose automatic rule derived the answer; null when it came from elsewhere or was classified by hand. Not in the CSV."),
 }
 
+def _stored(field: tuple, note: str = "") -> tuple:
+    """A text field as the knowledge files hold it (built files and CSV hold the English string, plus `<field>_nl` / `_fy` where translated)."""
+    return ("text by language", f"{field[1]} {note}".strip() + " Stored as an object by language, `{\"en\": ..., \"nl\": ..., \"fy\": ...}`: see [text by language](#text-by-language).")
+
+
 THEME_FIELDS = {
     "gemeente": STREET_FIELDS["gemeente"],
     "gemeente_code": STREET_FIELDS["gemeente_code"],
@@ -63,11 +69,11 @@ LAYER_FIELDS = {
     "category": STREET_FIELDS["category"],
     "subcategory": STREET_FIELDS["subcategory"],
     "entity_label": STREET_FIELDS["entity_label"],
-    "entity_description": STREET_FIELDS["entity_description"],
+    "entity_description": _stored(STREET_FIELDS["entity_description"]),
     "confidence": STREET_FIELDS["confidence"],
     "source": ("enum", "As in `streets_final.json`; `claude_knowledge` is the default for rule and hand-made entries."),
     "source_url": STREET_FIELDS["source_url"],
-    "notes": STREET_FIELDS["notes"],
+    "notes": STREET_FIELDS["notes"],     # a string, or an object by language when a correction's reason is translated
 }
 
 CORRECTION_FIELDS = {
@@ -76,9 +82,9 @@ CORRECTION_FIELDS = {
     "category": STREET_FIELDS["category"],
     "subcategory": STREET_FIELDS["subcategory"],
     "entity_label": STREET_FIELDS["entity_label"],
-    "entity_description": STREET_FIELDS["entity_description"],
+    "entity_description": _stored(STREET_FIELDS["entity_description"]),
     "confidence": STREET_FIELDS["confidence"],
-    "reason": ("text", "Why. Required: a correction without a reason is not accepted."),
+    "reason": _stored(("text", "Why. Required: a correction without a reason is not accepted.")),
     "source_url": ("text or absent", "A link the contributor gave as the source (a review-sheet answer's link). It is shown as the street's `[source]` and does not make the entry tier 1."),
     "from_osm": ("true or absent", "Take the namesake (label, description, Wikidata link) from the street's OpenStreetMap etymology record, keeping the kind given here; the source becomes `osm_etymology` (tier 1)."),
 }
@@ -95,6 +101,13 @@ RAW_FIELDS = {
     "origin": ("text", "How the street entered the data: `drive_network` (the first fetch) or `supplement` (streets the first fetch missed, added later)."),
     "geometry": ("geometry", "The street's merged line geometry, or the buurt's polygon (WGS84)."),
 }
+
+TEXT_BY_LANGUAGE = (
+    "Long-form text in the knowledge files (`entity_description`, a correction's `reason`, a gemeente's buurt `theme` in `buurt_themes.json`) is an object "
+    "keyed by language: `{\"en\": \"Seafarers\", \"nl\": \"Zeevaarders\"}`. `en` is required; `nl` (Dutch) and `fy` (Frisian) are optional and fall back to English; "
+    "no other keys are accepted. In `streets_final.json`, the CSV files and the map, the plain field holds the English and a translation, where there is one, "
+    "is a field of its own with the language added (`entity_description_nl`, `buurt_theme_fy`, `theme_nl`). Street, buurt and gemeente names are not translated."
+)
 
 CSV_STREETS = ["gemeente", "gemeente_code", "street", "wijk", "buurt", "category", "subcategory", "entity_label", "entity_description", "evidence_tier",
                "evidence_tier_name", "highway", "way_class", "confidence", "source", "source_url", "buurt_theme", "notes"]
@@ -281,6 +294,8 @@ def render() -> str:
                                                   "legacy_replaced": "Frozen: hand and language-model classifications that early rule runs had replaced, recovered from history so rules can still read them."}) else (rules[name][1] if name in rules else "")
         rows.append((i, f"`{name}`", desc))
     a(_table(rows, ["#", "Layer", "What it holds"]) + "\n")
+    a("### text by language\n")
+    a(TEXT_BY_LANGUAGE + "\n")
     a("## Knowledge files\n")
     a("`knowledge/global/`: the curated lists. Per-gemeente files are described above (`corrections.json`, the override layers) plus `review_notes.json` (`{\"notes\": {street: note}}` shown in the review sheet) and `REVIEW.md` (the generated review sheet).\n")
     a(_table([(f"`{k}`", v) for k, v in KNOWLEDGE_FILES.items()], ["File", "Holds"]) + "\n")
@@ -289,12 +304,17 @@ def render() -> str:
 
 # --- verification against real data -------------------------------------------------------------------------------------------------------------
 
+def _translated(*fields: str) -> set:
+    """The fields a translation adds beside a text field (`notes_nl`); see TEXT_BY_LANGUAGE."""
+    return {f"{f}_{lang}" for f in fields for lang in localized.OPTIONAL}
+
+
 def verify_records(records: list[dict]) -> list[str]:
     """Problems with a list of streets_final records: a field, category, subcategory, source or way class the dictionary does not describe."""
     import collections
     problems = []
     keys = collections.Counter(k for r in records for k in r)
-    problems += [f"streets_final field not documented: {k}" for k in keys if k not in STREET_FIELDS]
+    problems += [f"streets_final field not documented: {k}" for k in keys if k not in STREET_FIELDS and k not in _translated("entity_description", "notes", "buurt_theme")]
     for field, known in (("category", CATEGORIES), ("source", SOURCES), ("way_class", WAY_CLASSES), ("subcategory", SUBCATEGORIES)):
         seen = {r.get(field) for r in records if r.get(field) is not None}
         problems += [f"{field} value not documented: {v!r}" for v in sorted(seen - set(known), key=str)]
@@ -303,7 +323,7 @@ def verify_records(records: list[dict]) -> list[str]:
 
 def verify_themes(themes: list[dict]) -> list[str]:
     keys = {k for t in themes for k in t}
-    problems = [f"theme field not documented: {k}" for k in sorted(keys - set(THEME_FIELDS))]
+    problems = [f"theme field not documented: {k}" for k in sorted(keys - set(THEME_FIELDS) - _translated("theme"))]
     problems += [f"theme category not documented: {v!r}" for v in sorted({t["category"] for t in themes} - set(CATEGORIES), key=str)]
     return problems
 

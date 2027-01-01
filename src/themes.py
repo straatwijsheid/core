@@ -14,6 +14,7 @@ from __future__ import annotations
 import config
 import gemeenten
 import knowledge
+import localized
 import argparse
 import collections
 import json
@@ -73,7 +74,7 @@ def with_codes(data: dict) -> dict:
 def apply_published(data: dict) -> dict:
     """A gemeente's own published buurt themes (<knowledge>/gemeenten/.../buurt_themes.json) replace the wording of ours. Only the wording:
     category and confidence, which reconcile acts on, stay as derived."""
-    published = {(t["gemeente_code"], t["buurt"]): t["theme"] for t in knowledge.load_sharded("buurt_themes.json", "themes")}
+    published = {(t["gemeente_code"], t["buurt"]): localized.load(t["theme"]) for t in knowledge.load_sharded("buurt_themes.json", "themes")}
     for t in data["buurten"]:
         if (t["gemeente_code"], t["buurt"]) in published:
             t["theme"] = published[(t["gemeente_code"], t["buurt"])]

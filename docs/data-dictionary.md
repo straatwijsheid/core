@@ -25,6 +25,7 @@ The classification of every street: a JSON list, one record per `(gemeente_code,
 | `source_url` | URL or null | Where the evidence is, usually the namesake's Wikidata page. Present only for some rows. |
 | `buurt_theme` | text or null | The naming theme of the street's buurt ("Golden Age painters"), whatever this street's own label. |
 | `notes` | text | How the result was reached, in words (for example why a Wikidata match was overridden). Free text for readers, not for parsing. |
+| `namesake_agreement` | true, false or null | Whether the Wikidata search, the buurt and the 6 nearest identified streets all point at `entity_label` (`src/agreement.py`). True is a sign of a more reliable identification, not proof of one (79% against 41% for false, on exact label, in a test against gemeente answers); false is a reason to look. Null: not assessed. It changes no answer and no `confidence`. |
 | `evidence_tier` | integer 1 to 5 | How well-founded the label is, derived from the other fields by `src/tiers.py`: see [evidence tier](#evidence-tier). |
 | `highway` | text | The most street-like OpenStreetMap `highway` type among the street's ways (`residential`, `service`, `footway`...). |
 | `way_class` | enum | `street`, `path` or `planned`: see [way class](#way-class). |
@@ -50,6 +51,7 @@ The same, flat, for spreadsheets (`src/export_csv.py`); adds `wijk` and `evidenc
 | `source_url` | URL or null | Where the evidence is, usually the namesake's Wikidata page. Present only for some rows. |
 | `buurt_theme` | text or null | The naming theme of the street's buurt ("Golden Age painters"), whatever this street's own label. |
 | `notes` | text | How the result was reached, in words (for example why a Wikidata match was overridden). Free text for readers, not for parsing. |
+| `namesake_agreement` | true, false or null | Whether the Wikidata search, the buurt and the 6 nearest identified streets all point at `entity_label` (`src/agreement.py`). True is a sign of a more reliable identification, not proof of one (79% against 41% for false, on exact label, in a test against gemeente answers); false is a reason to look. Null: not assessed. It changes no answer and no `confidence`. |
 | `evidence_tier` | integer 1 to 5 | How well-founded the label is, derived from the other fields by `src/tiers.py`: see [evidence tier](#evidence-tier). |
 | `evidence_tier_name` | text | The tier's name (CSV only). |
 | `highway` | text | The most street-like OpenStreetMap `highway` type among the street's ways (`residential`, `service`, `footway`...). |

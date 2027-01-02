@@ -5,7 +5,7 @@ readings of ordinary words, buurt names matched as towns, vague kinds, shuffles 
 different people share. This module keeps only the changes that sample showed to be reliable:
 
   * never overrides a street whose current classification was deliberately reviewed (notes say Wikidata mismatch, corrections, audits...)
-  * never proposes a vaguer kind than the street has (other / unspecified / no subcategory), nor a shuffle between local kinds,
+  * never proposes a vaguer kind than the street has (other / unspecified / no subcategory),
     nor moves a technology/architecture term to a local name
   * places: only directional roads (<Place>se<road>), OSM evidence, or a river/lake that already is one (adds the name); not
     'village'/'town'/'mountain' guesses, and nothing resting only on Wikidata or on a buurt/wijk name
@@ -27,7 +27,6 @@ MIN_SCORE, MIN_MARGIN = 0.45, 0.20
 REVIEWED = ("Wikidata", "Reviewed correction", "Standardised rule", "Ordinary Dutch word", "Theme-audit", "Harmonised", "Classified by consensus",
             "Buurt-theme supported", "Named place identified", "Mythological", "Given name", "Not a place", "Single word in a buurt")
 VAGUE = {None, "other", "unspecified_individual"}
-LOCAL = ("local_landscape_feature", "local_landmark")
 PLACE_GUESSES = {"village", "town", "city", "human settlement", "mountain", "lake", "dutch_town", "foreign_town", "country", "dutch_region", "castle_estate"}
 DIRECTIONAL = re.compile(r"(se|sche)(weg|straat|dijk|laan|baan|steeg|pad|dreef)$")
 LABEL_RULES = {"vocabulary", "famous_people", "species"}
@@ -60,6 +59,8 @@ def evaluate(ctx: Context, table: dict, idx: R.ContextIndex | None = None, min_s
         if new == cur and (res.label is None or res.label == row.get("entity_label")):
             continue
         cand = entry.candidates[new]
+        # the resolver does not tell local kinds apart, so a street that already has one keeps its own when only a name is added
+        category, subcategory = (row["category"], row["subcategory"]) if new == cur == C.LOCAL else new
         own = (row["gemeente_code"], row["street"])
         osm_own = any((g, s) == own for g, s, _ in cand.osm)
         osm_any = bool(cand.osm)
@@ -68,8 +69,6 @@ def evaluate(ctx: Context, table: dict, idx: R.ContextIndex | None = None, min_s
         # --- vague / synonym / downgrade ---
         if new[1] in VAGUE and not (cur[1] in VAGUE and res.label):
             no(row, "vague kind", res, cur, new); continue
-        if cur[0] == "place" and new[0] == "place" and cur[1] in LOCAL and new[1] in LOCAL:
-            no(row, "local shuffle", res, cur, new); continue
         if _spec(new[1]) < _spec(cur[1]) or (cur[0] == "thing" and cur[1] in ("technology_term", "architecture_term") and new[0] == "place"):
             no(row, "downgrade", res, cur, new); continue
         # --- evidence must not be Wikidata alone ---
@@ -77,7 +76,7 @@ def evaluate(ctx: Context, table: dict, idx: R.ContextIndex | None = None, min_s
             no(row, "wikidata only", res, cur, new); continue
         # --- places ---
         label = res.label
-        if new[0] == "place" and new[1] != LOCAL[0]:
+        if new[0] == "place" and new != C.LOCAL:
             directional = bool(DIRECTIONAL.search(row["street"])) or "directional_road" in rules
             already = cur == new                                   # a river that is a river: adds the name
             if new[1] in PLACE_GUESSES and not (directional or osm_own or already):
@@ -92,7 +91,7 @@ def evaluate(ctx: Context, table: dict, idx: R.ContextIndex | None = None, min_s
         if cur == new and label is None:
             continue
         why = f"{observed} classified streets elsewhere" + (f", rules {sorted(rules)}" if rules else "") + (", OSM" if osm_any else "")
-        out.append((Override(row["gemeente_code"], row["street"], new[0], new[1], label, None, round(min(0.6, 0.3 + res.score / 2), 2),
+        out.append((Override(row["gemeente_code"], row["street"], category, subcategory, label, None, round(min(0.6, 0.3 + res.score / 2), 2),
                              notes=f"Name-level resolver: kind '{new[1]}' backed by {why}; neighbours in the buurt/wijk fit it (score {res.score}, margin {res.margin})", rule=RULE),
                     {"cur": cur, "tier": tier, "score": res.score, "margin": res.margin, "why": why}))
     return out

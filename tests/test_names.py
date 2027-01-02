@@ -131,6 +131,20 @@ def test_propose_refuses_wikidata_only_place_guesses():
     assert got == []
 
 
+def test_local_kinds_are_one_candidate():
+    kinds = [("place", "local_landscape_feature"), ("place", "local_landmark"), ("thing", "local_landmark"), ("thing", "local_landscape_feature")]
+    assert {C.fold(k) for k in kinds} == {C.LOCAL} and C.fold(("place", "river")) == ("place", "river")
+    entry = C.NameEntry("x")
+    for k in kinds:
+        entry.cand(k)
+    assert list(entry.candidates) == [C.LOCAL]
+    assert R.norm_kind({"category": "thing", "subcategory": "local_landmark"}) == C.LOCAL
+    # a landmark seen at one street does not name the others
+    entry.cand(C.LOCAL).occurrences += [("A", "Torenlaan", 1, "Marienkamp Abbey"), ("B", "Torenpad", 1, "Marienkamp Abbey")]
+    res = R.resolve_street(entry, collections.Counter(), collections.Counter())
+    assert res.kind == C.LOCAL and res.label is None
+
+
 if __name__ == "__main__":
     fails = 0
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]

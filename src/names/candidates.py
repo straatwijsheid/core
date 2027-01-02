@@ -21,13 +21,18 @@ from pathlib import Path
 from typing import Optional
 
 from rules import directional, species, surnames, vocabulary
-from rules.base import ROOT, Context, core, is_local, LOCAL_SUBCATEGORIES
+from rules.base import ROOT, Context, core, LOCAL_SUBCATEGORIES
 from rules.compound import is_compound
 from reconcile import is_number_only
 from tiers import evidence_tier
 
 Kind = tuple[str, Optional[str]]
 LOCAL: Kind = ("place", "local_landscape_feature")
+
+
+def fold(kind: Kind) -> Kind:
+    """The kind the resolver competes with: a local landmark or landscape feature, filed as a place or a thing, is one local name."""
+    return LOCAL if kind[0] in ("place", "thing") and kind[1] in LOCAL_SUBCATEGORIES else kind
 TIER_WEIGHT = {1: 1.0, 2: 0.8, 3: 0.5, 4: 0.25, 5: 0.15}
 RULE_MASS = 1.6                    # a rule hit ~ two tier-2 occurrences
 OSM_OWN_MASS, OSM_OTHER_MASS = 6.0, 1.0   # OSM etymology for this very street dominates; for the same name elsewhere it is a modest prior
@@ -97,6 +102,7 @@ class NameEntry:
     candidates: dict = field(default_factory=dict)       # Kind -> Candidate
 
     def cand(self, kind: Kind) -> Candidate:
+        kind = fold(kind)
         if kind not in self.candidates:
             self.candidates[kind] = Candidate(kind)
         return self.candidates[kind]
@@ -145,7 +151,7 @@ def build_table(ctx: Context, wikidata: dict | None = None, rules: bool = True, 
         if k is not None:
             tier = evidence_tier(row)
             label = row.get("entity_label") or None
-            e.cand(LOCAL if is_local(*k) and k[1] == "local_landscape_feature" else k).occurrences.append((row["gemeente_code"], row["street"], tier, label))
+            e.cand(k).occurrences.append((row["gemeente_code"], row["street"], tier, label))
     for key, e in table.items():
         names = sorted({s for _, s in e.streets})
         # --- Wikidata ---

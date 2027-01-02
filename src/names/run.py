@@ -227,7 +227,7 @@ def main(argv=None):
     if a.backtest:
         backtest(ctx, table, a.n)
         import gemeenten
-        new_gemeente(ctx, table, [gemeenten.code_of(n) for n in ["Tilburg", "Helmond", "Roosendaal", "Oss", "Boxtel", "Veghel"]])
+        new_gemeente(ctx, table, [gemeenten.code_of(n) for n in ["Tilburg", "Helmond", "Roosendaal", "Oss", "Boxtel", "Meierijstad"]])
     if a.propose:
         cmd_propose(ctx, table)
 

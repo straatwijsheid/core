@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from rules.base import Context
 from tiers import evidence_tier
-from .candidates import LOCAL, TIER_WEIGHT, Kind, NameEntry, kind_of
+from .candidates import LOCAL, TIER_WEIGHT, Kind, NameEntry, fold, kind_of
 
 PARTIAL = 0.4
 LAMBDA_MAX = 0.5    # how much weight the neighbours can take from the name's own prior (reached at ~3 weighted neighbours)
@@ -26,9 +26,7 @@ LABEL_SHARE = 0.6
 
 def norm_kind(row) -> Kind | None:
     k = kind_of(row)
-    if k is None:
-        return None
-    return LOCAL if (k[0] == "place" and k[1] == "local_landscape_feature") else k
+    return None if k is None else fold(k)
 
 
 def _key(t):
@@ -159,7 +157,8 @@ def resolve_street(entry: NameEntry, buurt_c, wijk_c, street=None, adj_c=None, *
         return Resolution(street, None, None, 0.0, 0.0, "none")
     best = scored[0]
     margin = best[1] - (scored[1][1] if len(scored) > 1 else 0.0)
-    labels = entry.candidates[best[0]].labels(kw.get("exclude"), kw.get("gemeente"), kw.get("own"))
+    # a local landmark belongs to its own place: the name seen at one street says nothing about the same word elsewhere
+    labels = collections.Counter() if best[0] == LOCAL else entry.candidates[best[0]].labels(kw.get("exclude"), kw.get("gemeente"), kw.get("own"))
     label = None
     if labels:
         top, w = labels.most_common(1)[0]

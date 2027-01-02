@@ -13,7 +13,7 @@ python src/names/run.py --propose               # dry run on streets with no nam
 ```
 
 * **Key**: the name's core (no article, no road word), lowercased: `Beukenlaan`, `Beukenstraat`, `De Beuken` -> `beuken`.
-* **Candidate**: a kind `(category, subcategory)` with its evidence: where the name was already classified as that kind (weighted by
+* **Candidate**: a kind `(category, subcategory)` (local landmarks and landscape features, as a place or a thing, count as one) with its evidence: where the name was already classified as that kind (weighted by
   evidence tier), knowledge-rule hits (vocabulary, species, famous people, directional roads, place names, ordinary words, title
   patterns), and what Wikidata matched. Evidence is *mass*; a candidate's prior is its share of the name's mass.
 * **Resolution**: `score = (1-lam)*prior + lam*fit`, where `fit` is how well the kind matches what the street's neighbours in the
@@ -47,7 +47,6 @@ resolver; labels match only ~74%.
 ## Next
 
 * Add independent evidence per candidate (web search results, OSM tags such as `wikidata=*`/`name:etymology` on the street itself).
-* Fold subcategory families (local_landmark vs local_landscape_feature) so near-synonyms do not split a name's mass.
 
 ## Adjacent streets as context (Kooloos)
 
@@ -64,4 +63,4 @@ is modest because the name's own prior carries most streets; it should matter mo
 
 
 ## Declined proposals
-`propose.evaluate(ctx, table, declined=[])` collects every accepted resolver change that the reviewed-safe filter drops, with the reason (`vague kind`, `local shuffle`, `wikidata only`, `place guess`, `river guess`...). Independent evidence for place readings comes from OSM places (`src/osm_places.py`, rule `osm_places`).
+`propose.evaluate(ctx, table, declined=[])` collects every accepted resolver change that the reviewed-safe filter drops, with the reason (`vague kind`, `wikidata only`, `place guess`, `river guess`...). Independent evidence for place readings comes from OSM places (`src/osm_places.py`, rule `osm_places`).

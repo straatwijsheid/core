@@ -7,12 +7,12 @@ each choosing among the cached candidates for the name (src/wikidata_candidates.
   buurt     the candidate whose description best matches the descriptions of the other identified streets in the buurt
   nearest   the same, against the NEAREST nearest identified streets (a theme is often narrower than its buurt)
 
-true: all three pick the street's namesake. false: all three could vote and at least one picks something else. null: not assessed (no
+true: all three pick the very item the answer is (never just a name like it). false: all three could vote and at least one picks something else. null: not assessed (no
 namesake, no candidate list, fewer than two candidates, the namesake is not among them, or a voter has nothing to go on).
 It sorts answers, it does not prove them. Against gemeente answers with the gemeente's knowledge taken out (Amsterdam, Rotterdam, Den
-Haag), true carried the gemeente's exact label on 79% of streets and false on 41% (some differences are only wording). The 96-98% measured
-first applied only to names whose right item was known to be among the candidates. Agreement can endorse a wrong match: "village in the
-Netherlands" shares words with any quarter of village names. A majority of two was worse than the search alone, so nothing here overrules it. Neighbours are streets with an answer of tier 1-3, never one with the same name."""
+Haag), true carried the gemeente's exact label on 88% of streets and false on 57% (some differences are only wording). The 96-98% measured
+first applied only to names whose right item was known to be among the candidates. Agreement can still endorse a wrong item, most often when
+the right one is not among the candidates. A majority of two was worse than the search alone, so nothing here overrules it. Neighbours are streets with an answer of tier 1-3, never one with the same name."""
 from __future__ import annotations
 
 import collections
@@ -53,9 +53,18 @@ def plausible(hits: list[dict]) -> list[dict]:
     return [h for h in hits if h.get("description") and not NOT_A_NAMESAKE.search(h["description"])]
 
 
-def is_answer(hit: dict, label: str) -> bool:
-    """The whole label or an alias: sharing a surname is not enough (Moses is not Felix Mendelssohn)."""
-    return label.casefold() in {str(hit.get("label")).casefold(), *(n.casefold() for n in hit.get("names", ()))}
+def answer_item(hits: list[dict], label: str, description: str | None = None, url: str | None = None) -> dict | None:
+    """The one candidate the street's answer is: by its Wikidata page, else by label and description, else by a label (then an alias)
+    only one candidate has. Names alone would not do: "Vondel" is a river's label and the poet's alias."""
+    folded = label.casefold()
+    for same in (lambda h: url and h.get("qid") and url.rstrip("/").endswith("/" + h["qid"]),
+                 lambda h: str(h.get("label")).casefold() == folded and h.get("description") == description,
+                 lambda h: str(h.get("label")).casefold() == folded,
+                 lambda h: folded in (n.casefold() for n in h.get("names", ()))):
+        found = [h for h in hits if same(h)]
+        if found:
+            return found[0] if len(found) == 1 else None
+    return None
 
 
 def pick(hits: list[dict], around: list[frozenset], idf: dict) -> dict | None:
@@ -72,14 +81,18 @@ def pick(hits: list[dict], around: list[frozenset], idf: dict) -> dict | None:
     return best if score(best) > 0 else None
 
 
-def assess(label: str | None, hits: list[dict], buurt: list[frozenset], nearest: list[frozenset], idf: dict) -> bool | None:
+def assess(row: dict, hits: list[dict], buurt: list[frozenset], nearest: list[frozenset], idf: dict) -> bool | None:
     hits = plausible(hits)
-    if not label or len(hits) < 2 or not any(is_answer(h, label) for h in hits):
+    label = row.get("entity_label")
+    if not label or len(hits) < 2:
+        return None
+    answer = answer_item(hits, label, row.get("entity_description"), row.get("source_url"))
+    if answer is None:
         return None
     votes = [hits[0], pick(hits, buurt, idf), pick(hits, nearest, idf)]
     if any(v is None for v in votes):
         return None
-    return all(is_answer(v, label) for v in votes)
+    return all(v is answer for v in votes)
 
 
 def load_candidates() -> dict[str, list[dict]]:
@@ -135,4 +148,4 @@ def _vote(final: list[dict], wanted: list[dict], candidates: dict) -> None:
                 break
         near.sort(key=lambda i: (here.distance(tree.geometries[i]), i))
         buurt = [words[i] for i in in_buurt.get((row["gemeente_code"], row.get("buurt")), []) if other(i)]
-        row[FIELD] = assess(row["entity_label"], candidates[W.core_name(row["street"])], buurt, [words[i] for i in near[:NEAREST]], idf)
+        row[FIELD] = assess(row, candidates[W.core_name(row["street"])], buurt, [words[i] for i in near[:NEAREST]], idf)

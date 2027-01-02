@@ -15,7 +15,7 @@ OUT = config.OUTPUT
 
 COLS = ["gemeente", "gemeente_code", "street", "wijk", "buurt", "category", "subcategory", "entity_label",
         "entity_description", "evidence_tier", "evidence_tier_name", "highway", "way_class", "confidence", "source", "source_url",
-        "buurt_theme", "notes"]
+        "buurt_theme", "notes", "namesake_agreement"]
 
 
 def main():

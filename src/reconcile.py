@@ -376,7 +376,10 @@ def main():
     """Classify every street and write build/enriched/streets_final.json."""
     from collections import Counter
 
+    import agreement
     final = compute_final()
+    counts = agreement.annotate(final)          # a flag beside the answers; changes none of them
+    print(f"Namesake agreement: {counts[True]} streets where search, buurt and nearest streets agree, {counts[False]} where they do not")
     out_path = config.ENRICHED / "streets_final.json"
     out_path.write_text(json.dumps(final, indent=2, ensure_ascii=False))
     print(f"Wrote {out_path} ({len(final)} streets)")

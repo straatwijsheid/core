@@ -70,7 +70,7 @@ def rivals_of(core: str, hits: list[dict], chosen_qid) -> list[dict]:
         if c["qid"] == chosen_qid or set(c["p31"]) & skip or NOT_A_NAMESAKE.search(c["description"] or ""):
             continue
         exact = fold(core) in {fold(x) for x in c["names"] + [c["match"], c["label"]]}
-        if exact or W.label_similarity(core, c["label"]) >= EXACT_SIMILARITY:
+        if exact or W.label_similarity(core, c.get("label_nl") or c["label"]) >= EXACT_SIMILARITY:     # lists fetched before core#168 have no label_nl
             out.append(c)
     return out
 

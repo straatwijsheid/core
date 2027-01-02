@@ -52,7 +52,9 @@ def born_year(entity: dict) -> int | None:
 def slim(qid: str, entity: dict) -> dict:
     ids = lambda prop: W._claim_qids(entity, prop)
     names = {v["value"] for v in entity.get("labels", {}).values()} | {a["value"] for al in entity.get("aliases", {}).values() for a in al}
-    return {"p31": ids("P31"), "occ": ids("P106"), "cit": ids("P27"), "born": born_year(entity), "sitelinks": len(entity.get("sitelinks", {})),
+    text = lambda kind: entity.get(kind, {}).get("nl", {}).get("value")
+    return {"label_nl": text("labels") or entity.get("labels", {}).get("mul", {}).get("value"), "description_nl": text("descriptions"),
+            "p31": ids("P31"), "occ": ids("P106"), "cit": ids("P27"), "born": born_year(entity), "sitelinks": len(entity.get("sitelinks", {})),
             "nlwiki": "nlwiki" in entity.get("sitelinks", {}), "names": sorted(names), "qid": qid}
 
 

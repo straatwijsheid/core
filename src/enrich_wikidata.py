@@ -12,6 +12,7 @@ from pathlib import Path
 import os
 import re
 import time
+import unicodedata
 from dataclasses import dataclass, field
 
 import requests
@@ -49,6 +50,7 @@ SUFFIXES = sorted(
 PERSON_QID = "Q5"
 FAMILY_NAME_QID = "Q101352"
 GIVEN_NAME_QID = "Q202444"
+DUTCH_MIN_SIMILARITY = 0.85
 
 # tie-breaking for generic "thing" matches: a name can collide with an
 # obscure band/film/etc. that happens to share the exact label (e.g. a
@@ -132,7 +134,7 @@ def wd_get_claims(qids: list[str]) -> dict[str, dict]:
             "action": "wbgetentities",
             "ids": "|".join(qids),
             "props": "claims|labels|descriptions",
-            "languages": "nl|en",
+            "languages": "nl|en|mul",
             "format": "json",
         },
         timeout=20,
@@ -160,7 +162,32 @@ def bucket_occupations(occ_qids: list[str]) -> list[str]:
 
 
 def label_similarity(core: str, label: str) -> float:
-    return difflib.SequenceMatcher(None, core.lower(), (label or "").lower()).ratio()
+    # NFKC: Wikidata writes the Dutch "ij" as one character in some labels (Ĳzer)
+    a, b = (unicodedata.normalize("NFKC", x or "").lower() for x in (core, label))
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+def _text(entity: dict, kind: str, *languages: str) -> str | None:
+    """The first of `languages` in which the entity has a label or description (`kind`)."""
+    values = entity.get(kind, {})
+    return next((values[x]["value"] for x in languages if x in values), None)
+
+
+def name_similarity(core: str, hit: dict, entity: dict) -> float:
+    """How well the street name fits the item. The search result's label is English (we do not set `uselang`), so "Karel de Grote" was
+    compared with "Charlemagne": the Dutch label ("mul" is Wikidata's label for all languages) counts too, but only when it is close to the
+    name. A looser Dutch fit is chance as often as not ("Koe" and "Koeweit", Kuwait), and those are left to the English label."""
+    dutch = label_similarity(core, _text(entity, "labels", "nl", "mul"))
+    english = label_similarity(core, hit.get("label"))
+    return dutch if dutch >= DUTCH_MIN_SIMILARITY and dutch >= english else english
+
+
+def _item(hit: dict, entity: dict) -> dict:
+    """The matched item's fields in a lookup row. Label and description stay English, which the rules read; the Dutch ones are for the Dutch map."""
+    return {
+        "wikidata_qid": hit["id"], "wikidata_label": hit.get("label"), "wikidata_description": hit.get("description"),
+        "wikidata_label_nl": _text(entity, "labels", "nl", "mul"), "wikidata_description_nl": _text(entity, "descriptions", "nl"),
+    }
 
 
 def lookup_street(street_name: str) -> dict:
@@ -191,7 +218,7 @@ def lookup_street(street_name: str) -> dict:
         is_surname = FAMILY_NAME_QID in instance_of
         if not (is_person or is_place or is_surname):
             continue
-        sim = label_similarity(core, h.get("label", ""))
+        sim = name_similarity(core, h, ent)
         scored.append((sim, h, ent, instance_of, is_person, is_place, is_surname))
 
     # fallback: a "thing" match (planet, constellation, mineral, instrument,
@@ -202,8 +229,9 @@ def lookup_street(street_name: str) -> dict:
     # street-stub Wikidata articles ("Saturnusweg: street in Eindhoven") are
     # excluded since they carry no naming information.
     def thing_score(h):
-        sim = label_similarity(core, h.get("label", ""))
-        instance_of = _claim_qids(entities.get(h["id"], {}), "P31")
+        ent = entities.get(h["id"], {})
+        sim = name_similarity(core, h, ent)
+        instance_of = _claim_qids(ent, "P31")
         if set(instance_of) & PREFERRED_THING_QIDS:
             sim += 0.1
         if set(instance_of) & DEPRIORITIZED_THING_QIDS:
@@ -223,8 +251,7 @@ def lookup_street(street_name: str) -> dict:
         if best_thing_hit is not None and best_thing_sim >= 0.85:
             return {
                 "street": street_name, "core_name": core,
-                "wikidata_qid": best_thing_hit["id"], "wikidata_label": best_thing_hit.get("label"),
-                "wikidata_description": best_thing_hit.get("description"),
+                **_item(best_thing_hit, entities.get(best_thing_hit["id"], {})),
                 "category": "thing", "subcategory": None,
                 "confidence": round(0.65 - lang_penalty, 2),
                 "source": "wikidata_thing_match",
@@ -232,8 +259,7 @@ def lookup_street(street_name: str) -> dict:
         top = hits[0]
         return {
             "street": street_name, "core_name": core,
-            "wikidata_qid": top["id"], "wikidata_label": top.get("label"),
-            "wikidata_description": top.get("description"),
+            **_item(top, entities.get(top["id"], {})),
             "category": "unresolved", "confidence": 0.3,
             "source": "wikidata_weak_match",
         }
@@ -248,16 +274,14 @@ def lookup_street(street_name: str) -> dict:
         if best_thing_hit is not None and best_thing_sim >= 0.85:
             return {
                 "street": street_name, "core_name": core,
-                "wikidata_qid": best_thing_hit["id"], "wikidata_label": best_thing_hit.get("label"),
-                "wikidata_description": best_thing_hit.get("description"),
+                **_item(best_thing_hit, entities.get(best_thing_hit["id"], {})),
                 "category": "thing", "subcategory": None,
                 "confidence": round(0.65 - lang_penalty, 2),
                 "source": "wikidata_thing_match",
             }
         return {
             "street": street_name, "core_name": core,
-            "wikidata_qid": hit["id"], "wikidata_label": hit.get("label"),
-            "wikidata_description": hit.get("description"),
+            **_item(hit, ent),
             "category": "unresolved", "confidence": 0.3 - lang_penalty,
             "source": "wikidata_low_similarity",
         }
@@ -267,8 +291,7 @@ def lookup_street(street_name: str) -> dict:
     if is_surname:
         return {
             "street": street_name, "core_name": core,
-            "wikidata_qid": hit["id"], "wikidata_label": hit.get("label"),
-            "wikidata_description": hit.get("description"),
+            **_item(hit, ent),
             "category": "person", "subcategory": "unspecified_individual",
             "confidence": round(0.55 - lang_penalty, 2),
             "source": "wikidata_surname_only",
@@ -287,8 +310,7 @@ def lookup_street(street_name: str) -> dict:
 
     return {
         "street": street_name, "core_name": core,
-        "wikidata_qid": hit["id"], "wikidata_label": hit.get("label"),
-        "wikidata_description": hit.get("description"),
+        **_item(hit, ent),
         "category": category, "subcategory": subcategory,
         "confidence": confidence, "source": "wikidata",
     }
